@@ -2,17 +2,17 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-//! Serving [`nprpc`] interfaces over a UDP socket owned by the `net` task.
+//! Serving [`temperance`] interfaces over a UDP socket owned by the `net` task.
 //!
-//! This crate provides the [`nprpc::io::server::Io`] and
-//! [`nprpc::io::server::Backend`] implementations needed to serve an `nprpc`
+//! This crate provides the [`temperance::io::server::Io`] and
+//! [`temperance::io::server::Backend`] implementations needed to serve a `temperance`
 //! interface from a Hubris task, along with a [`NetBackend::serve_forever`]
 //! loop that handles notifications and records errors in a ringbuf.
 //!
 //! A minimal server task looks like:
 //!
 //! ```ignore
-//! nprpc::autobuffer!(ApiBufs, my_api::all_rpcs);
+//! temperance::autobuffer!(ApiBufs, my_api::all_rpcs);
 //!
 //! // (optional): Make schemas available to humility
 //! expose_interface!(my_api::all_rpcs);
@@ -29,31 +29,33 @@
 
 #![no_std]
 
-use nprpc::{
-    Served, ServerError, ServerIoError,
-    io::{
-        Storage,
-        server::{Backend, Io, RawIoFrame},
-    },
-};
 use ringbuf::{counted_ringbuf, ringbuf_entry};
 use task_net_api::{
     LargePayloadBehavior, Net, RecvError, SendError, SocketName, UdpMetadata,
+};
+use temperance::{
+    Served, ServerError, ServerIoError,
+    io::{
+        Storage,
+        server::{Backend, Io, ReceivedFrame},
+    },
 };
 use userlib::sys_recv_notification;
 
 /// Not covered by semver, re-exported items for macros
 #[doc(hidden)]
 pub mod __private {
-    pub use nprpc;
+    pub use temperance;
 }
 
-/// Records the names, keys, and schemas of all methods of an `nprpc` interface
+/// Records the names and schemas of all methods of a `temperance` interface
 /// for debuggers.
 ///
-/// This places an [`nprpc::flat::FlatInterface`] in the `.nprpc_schema`
-/// section, which is not loaded. Tools like `humility` can read it out of the
-/// archive to find out how to call the interface.
+/// This places the postcard encoding of a [`temperance::flat::FlatInterface`]
+/// in the `.temperance_schema` section, which is not loaded. Tools like
+/// `humility` can read it out of the archive and decode it as a
+/// `temperance::flat::OwnedFlatInterface` to find out how to call the
+/// interface.
 ///
 /// ## Example
 ///
@@ -64,10 +66,10 @@ pub mod __private {
 macro_rules! expose_interface {
     ($($segment:ident)::+) => {
         const _: () = {
-            $crate::__private::nprpc::flat_interface! {
+            $crate::__private::temperance::flat_interface! {
                 #[used]
-                #[unsafe(link_section = ".nprpc_schema")]
-                static NPRPC_SCHEMA = $($segment)::+;
+                #[unsafe(link_section = ".temperance_schema")]
+                static TEMPERANCE_SCHEMA: [u8; _] = bytes($($segment)::+);
             }
         };
     };
@@ -86,7 +88,7 @@ enum Trace {
     Dropped(#[count(children)] Rejection),
     /// An error from the `net` task.
     Net(#[count(children)] NetError),
-    /// An error kind added in a newer `nprpc` that we don't know about.
+    /// An error kind added in a newer `temperance` that we don't know about.
     UnknownIoError,
 }
 
@@ -110,6 +112,7 @@ pub enum Rejection {
     RequestBodyTrailingBytes,
     ResponseHeaderSerialize,
     ResponseSerialize,
+    RequestOutsideBuffer,
     // non-exhaustive
     Unknown,
 }
@@ -133,6 +136,7 @@ impl From<&ServerError> for Rejection {
                 Self::ResponseHeaderSerialize
             }
             ServerError::ResponseSerialize(_) => Self::ResponseSerialize,
+            ServerError::RequestOutsideBuffer => Self::RequestOutsideBuffer,
             _ => Self::Unknown,
         }
     }
@@ -164,10 +168,10 @@ impl Io for UdpSocket {
     type Meta = UdpMetadata;
     type Error = NetError;
 
-    fn recv_one_frame_raw<'data>(
+    fn recv_one_frame_raw(
         &mut self,
-        incoming: &'data mut [u8],
-    ) -> Result<Option<RawIoFrame<'data, Self::Meta>>, ServerIoError<Self::Error>>
+        incoming: &mut [u8],
+    ) -> Result<Option<ReceivedFrame<Self::Meta>>, ServerIoError<Self::Error>>
     {
         // Packets too large for `incoming` are discarded by `net`, as they
         // can't be a valid request for this interface anyway.
@@ -177,12 +181,12 @@ impl Io for UdpSocket {
             incoming,
         ) {
             Ok(meta) => {
-                // `net` should never report more than it wrote, but clamp
-                // rather than panic. A truncated frame will fail to decode.
-                let len = usize::min(meta.size as usize, incoming.len());
-                Ok(Some(RawIoFrame {
+                // `net` should never report more than it wrote. If it does,
+                // `temperance` rejects the frame with `RequestOutsideBuffer`
+                // rather than reading past `incoming`.
+                Ok(Some(ReceivedFrame {
                     meta,
-                    raw: &incoming[..len],
+                    len: meta.size as usize,
                 }))
             }
             Err(RecvError::QueueEmpty) => Ok(None),
@@ -192,9 +196,9 @@ impl Io for UdpSocket {
 
     fn send_one_frame_raw(
         &mut self,
-        outgoing: RawIoFrame<'_, Self::Meta>,
+        mut meta: Self::Meta,
+        raw: &[u8],
     ) -> Result<(), ServerIoError<Self::Error>> {
-        let RawIoFrame { mut meta, raw } = outgoing;
         // overwrite the request len with the response len to reuse the metadata
         meta.size = raw.len() as u32;
         loop {
@@ -213,7 +217,7 @@ impl Io for UdpSocket {
     }
 }
 
-/// An [`nprpc`] server [`Backend`], pairing a [`UdpSocket`] with request and
+/// A [`temperance`] server [`Backend`], pairing a [`UdpSocket`] with request and
 /// response buffers.
 pub struct NetBackend<S: 'static> {
     socket: UdpSocket,
@@ -223,7 +227,7 @@ pub struct NetBackend<S: 'static> {
 impl<S: Storage> NetBackend<S> {
     /// Creates a new backend.
     ///
-    /// `storage` is typically a type generated by [`nprpc::autobuffer!`],
+    /// `storage` is typically a type generated by [`temperance::autobuffer!`],
     /// held in a `static` so that it doesn't occupy stack space.
     pub fn new(socket: UdpSocket, storage: &'static mut S) -> Self {
         Self { socket, storage }

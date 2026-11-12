@@ -69,11 +69,11 @@ SECTIONS
     KEEP(*(.idolatry));
   }
 
-  /* ## .nprpc_schema */
-  /* Exported `nprpc` interface schemas, see `nprpc_net::expose_interface!`. */
-  .nprpc_schema (INFO) : {
+  /* ## .temperance_schema */
+  /* Exported `temperance` interface schemas, see `temperance_net::expose_interface!`. */
+  .temperance_schema (INFO) : {
     . = .;
-    KEEP(*(.nprpc_schema));
+    KEEP(*(.temperance_schema));
   }
 
   /* ## Discarded sections */

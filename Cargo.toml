@@ -86,8 +86,8 @@ minicbor = { version = "2.1.1", default-features = false }
 minicbor-serde = { version = "0.6.0", default-features = false }
 multimap = { version = "0.8.3", default-features = false }
 nb = { version = "1", default-features = false }
-nprpc = { version = "2.1.1", default-features = false }
-nprpc-udp = { version = "2.1.0", default-features = false }
+temperance = { version = "3.0.0-rc.0", default-features = false }
+temperance-udp = { version = "3.0.0-rc.0", default-features = false }
 num = { version = "0.4", default-features = false }
 num-derive = { version = "0.4", default-features = false }
 num-traits = { version = "0.2.12", default-features = false }
@@ -137,6 +137,9 @@ zerocopy = { version = "0.8.25", default-features = false }
 zerocopy-derive = { version = "0.8.25", default-features = false }
 zeroize = { version = "1.5.7", default-features = false, features = ["zeroize_derive"] }
 zip = { version = "8", default-features = false, features = ["bzip2"] }
+
+# temperance interface schemas
+postcard-schema = { version = "0.5.0-rc.2", default-features = false, features = ["derive"] }
 
 # sys/hostcall
 cobs = { version = "0.5.1", default-features = false, features = ["std"] }
