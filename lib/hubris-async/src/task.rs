@@ -19,7 +19,21 @@ type PollFn = unsafe fn(&'static TaskHeader, &mut Context<'_>) -> Poll<()>;
 ///
 /// Every spawned task's header is linked into the executor's intrusive task
 /// list through `next`.
+///
+/// Headers live in `static`s, so they can be read with `humility readvar`
+/// (by the storage's fully qualified name, e.g.
+/// `task_foo::my_task::__HUBRIS_ASYNC_TASK_STORAGE`) or from a dump, to see
+/// what each async task is waiting on. See the crate's "Debugging" docs.
+///
+/// Read by `humility async`: `spawned`, `poll_fn`, `index`, `ready`, `wake_at`,
+/// `notif_mask`, `notif_pending` and `last_poll`, by name.
 pub(crate) struct TaskHeader {
+    /// The name of the task's `async fn`. Set when the task is spawned.
+    #[allow(dead_code)] // Only read by debuggers.
+    name: Cell<&'static str>,
+    /// The task's position in spawn order, starting from 0, which identifies
+    /// it in the executor's ringbuf. Set by `Executor::spawn`.
+    pub(crate) index: Cell<u8>,
     /// Set once the task has been spawned; never cleared.
     spawned: Cell<bool>,
     /// Polls the task's future. `None` if the task isn't spawned or has
@@ -47,11 +61,19 @@ pub(crate) struct TaskHeader {
     /// polls, so bits aren't lost if the future that asked for them is
     /// dropped before it sees them.
     pub(crate) notif_pending: Cell<u32>,
+
+    /// The kernel time at which the task was last polled, or `None` if it
+    /// hasn't been yet. Compare it with `wake_at` and the current time: a
+    /// task that hasn't been polled in a long time, with no deadline coming
+    /// up, is waiting on a notification or a `Watch`.
+    pub(crate) last_poll: Cell<Option<u64>>,
 }
 
 impl TaskHeader {
     const fn new() -> Self {
         Self {
+            name: Cell::new(""),
+            index: Cell::new(0),
             spawned: Cell::new(false),
             poll_fn: Cell::new(None),
             future: Cell::new(core::ptr::null_mut()),
@@ -60,6 +82,7 @@ impl TaskHeader {
             wake_at: Cell::new(None),
             notif_mask: Cell::new(0),
             notif_pending: Cell::new(0),
+            last_poll: Cell::new(None),
         }
     }
 
@@ -87,6 +110,8 @@ struct FutureBuf<const N: usize>([MaybeUninit<u8>; N]);
 ///
 /// You normally don't use this directly; the [`#[task]`](crate::task) macro
 /// declares one sized for your `async fn`.
+///
+/// Read by `humility async`, which finds `header` and `future` by name.
 pub struct TaskStorage<const N: usize> {
     header: TaskHeader,
     future: UnsafeCell<FutureBuf<N>>,
@@ -108,10 +133,13 @@ impl<const N: usize> TaskStorage<N> {
     /// Moves `future` into this storage and returns a token that can be
     /// passed to [`Executor::spawn`](crate::Executor::spawn).
     ///
+    /// `name` should be the name of the task's `async fn`. It's only used
+    /// for debugging.
+    ///
     /// # Panics
     ///
     /// If this storage has already been used to spawn a task.
-    pub fn spawn<F>(&'static self, future: F) -> SpawnToken
+    pub fn spawn<F>(&'static self, name: &'static str, future: F) -> SpawnToken
     where
         F: Future<Output = ()> + 'static,
     {
@@ -123,6 +151,7 @@ impl<const N: usize> TaskStorage<N> {
         if self.header.spawned.replace(true) {
             panic!("async task spawned twice");
         }
+        self.header.name.set(name);
 
         let ptr = self.future.get().cast::<F>();
         // Safety: the buffer is large and aligned enough for `F` (checked
@@ -146,6 +175,8 @@ impl<const N: usize> TaskStorage<N> {
 /// You normally don't use this directly; the [`#[task]`](crate::task) macro
 /// declares one sized for your `async fn`, with `POOL` set by its `pool_size`
 /// argument (1 by default).
+///
+/// Read by `humility async`, which finds `tasks` by name.
 pub struct TaskPool<const N: usize, const POOL: usize> {
     tasks: [TaskStorage<N>; POOL],
 }
@@ -166,15 +197,18 @@ impl<const N: usize, const POOL: usize> TaskPool<N, POOL> {
     /// Storage isn't reused once its task completes, so a pool spawns at
     /// most `POOL` tasks over the life of the program.
     ///
+    /// `name` should be the name of the task's `async fn`. It's only used
+    /// for debugging.
+    ///
     /// # Panics
     ///
     /// If all `POOL` storages have already been used to spawn a task.
-    pub fn spawn<F>(&'static self, future: F) -> SpawnToken
+    pub fn spawn<F>(&'static self, name: &'static str, future: F) -> SpawnToken
     where
         F: Future<Output = ()> + 'static,
     {
         match self.tasks.iter().find(|t| !t.header.spawned.get()) {
-            Some(storage) => storage.spawn(future),
+            Some(storage) => storage.spawn(name, future),
             None => panic!("async task spawned more times than its pool_size"),
         }
     }

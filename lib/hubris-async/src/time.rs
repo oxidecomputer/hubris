@@ -21,6 +21,8 @@ pub fn now() -> u64 {
 }
 
 /// A future that completes once the kernel time reaches a deadline.
+///
+/// Read by `humility async`, which recognizes it by its path and reads `deadline`.
 #[must_use = "timers do nothing unless awaited"]
 pub struct Timer {
     deadline: u64,

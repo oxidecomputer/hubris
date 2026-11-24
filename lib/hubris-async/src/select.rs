@@ -31,6 +31,9 @@ pub fn select<A: Future, B: Future>(a: A, b: B) -> Select<A, B> {
 }
 
 /// Future returned by [`select`].
+///
+/// Read by `humility async`, which recognizes it by its path and shows each field as a
+/// branch.
 #[must_use = "futures do nothing unless awaited"]
 pub struct Select<A, B> {
     a: A,
