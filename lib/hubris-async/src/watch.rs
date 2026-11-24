@@ -136,6 +136,8 @@ impl<T: Copy, const N: usize> Watch<T, N> {
 }
 
 /// Future returned by [`Watch::changed`].
+///
+/// Read by `humility async`, which recognizes it by its path and reads `watch`.
 #[must_use = "futures do nothing unless awaited"]
 pub struct Changed<'a, T, const N: usize> {
     watch: &'a Watch<T, N>,

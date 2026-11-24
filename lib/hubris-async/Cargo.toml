@@ -8,6 +8,7 @@ panic-messages = ["userlib/panic-messages"]
 
 [dependencies]
 hubris-async-macros = { path = "macros" }
+ringbuf = { path = "../ringbuf" }
 userlib = { path = "../../sys/userlib" }
 
 [build-dependencies]
