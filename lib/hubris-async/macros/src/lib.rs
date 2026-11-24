@@ -179,9 +179,12 @@ fn expand_task(attr: TokenStream2, f: ItemFn) -> syn::Result<TokenStream2> {
             static #storage: ::hubris_async::TaskPool<
                 { ::hubris_async::__future_size(&#name) },
                 { #pool_size },
-            > = ::hubris_async::TaskPool::new(::core::stringify!(#name));
+            > = ::hubris_async::TaskPool::new();
 
-            #storage.spawn(#name(#(#arg_names),*))
+            #storage.spawn(
+                ::core::stringify!(#name),
+                #name(#(#arg_names),*),
+            )
         }
     })
 }

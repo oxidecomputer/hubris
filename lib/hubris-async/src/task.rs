@@ -25,9 +25,9 @@ type PollFn = unsafe fn(&'static TaskHeader, &mut Context<'_>) -> Poll<()>;
 /// `task_foo::my_task::__HUBRIS_ASYNC_TASK_STORAGE`) or from a dump, to see
 /// what each async task is waiting on. See the crate's "Debugging" docs.
 pub(crate) struct TaskHeader {
-    /// The name of the task's `async fn`.
+    /// The name of the task's `async fn`. Set when the task is spawned.
     #[allow(dead_code)] // Only read by debuggers.
-    name: &'static str,
+    name: Cell<&'static str>,
     /// The task's position in spawn order, starting from 0, which identifies
     /// it in the executor's ringbuf. Set by `Executor::spawn`.
     pub(crate) index: Cell<u8>,
@@ -67,9 +67,9 @@ pub(crate) struct TaskHeader {
 }
 
 impl TaskHeader {
-    const fn new(name: &'static str) -> Self {
+    const fn new() -> Self {
         Self {
-            name,
+            name: Cell::new(""),
             index: Cell::new(0),
             spawned: Cell::new(false),
             poll_fn: Cell::new(None),
@@ -117,11 +117,10 @@ pub struct TaskStorage<const N: usize> {
 unsafe impl<const N: usize> Sync for TaskStorage<N> {}
 
 impl<const N: usize> TaskStorage<N> {
-    /// Creates storage for a task named `name`, which should be the name of
-    /// its `async fn`. The name is only used for debugging.
-    pub const fn new(name: &'static str) -> Self {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
         Self {
-            header: TaskHeader::new(name),
+            header: TaskHeader::new(),
             future: UnsafeCell::new(FutureBuf([MaybeUninit::uninit(); N])),
         }
     }
@@ -129,10 +128,13 @@ impl<const N: usize> TaskStorage<N> {
     /// Moves `future` into this storage and returns a token that can be
     /// passed to [`Executor::spawn`](crate::Executor::spawn).
     ///
+    /// `name` should be the name of the task's `async fn`. It's only used
+    /// for debugging.
+    ///
     /// # Panics
     ///
     /// If this storage has already been used to spawn a task.
-    pub fn spawn<F>(&'static self, future: F) -> SpawnToken
+    pub fn spawn<F>(&'static self, name: &'static str, future: F) -> SpawnToken
     where
         F: Future<Output = ()> + 'static,
     {
@@ -144,6 +146,7 @@ impl<const N: usize> TaskStorage<N> {
         if self.header.spawned.replace(true) {
             panic!("async task spawned twice");
         }
+        self.header.name.set(name);
 
         let ptr = self.future.get().cast::<F>();
         // Safety: the buffer is large and aligned enough for `F` (checked
@@ -172,12 +175,11 @@ pub struct TaskPool<const N: usize, const POOL: usize> {
 }
 
 impl<const N: usize, const POOL: usize> TaskPool<N, POOL> {
-    /// Creates storage for `POOL` tasks named `name`, which should be the
-    /// name of their `async fn`. The name is only used for debugging.
-    pub const fn new(name: &'static str) -> Self {
+    #[allow(clippy::new_without_default)]
+    pub const fn new() -> Self {
         const { assert!(POOL > 0, "pool_size must be at least 1") };
         Self {
-            tasks: [const { TaskStorage::new(name) }; POOL],
+            tasks: [const { TaskStorage::new() }; POOL],
         }
     }
 
@@ -188,15 +190,18 @@ impl<const N: usize, const POOL: usize> TaskPool<N, POOL> {
     /// Storage isn't reused once its task completes, so a pool spawns at
     /// most `POOL` tasks over the life of the program.
     ///
+    /// `name` should be the name of the task's `async fn`. It's only used
+    /// for debugging.
+    ///
     /// # Panics
     ///
     /// If all `POOL` storages have already been used to spawn a task.
-    pub fn spawn<F>(&'static self, future: F) -> SpawnToken
+    pub fn spawn<F>(&'static self, name: &'static str, future: F) -> SpawnToken
     where
         F: Future<Output = ()> + 'static,
     {
         match self.tasks.iter().find(|t| !t.header.spawned.get()) {
-            Some(storage) => storage.spawn(future),
+            Some(storage) => storage.spawn(name, future),
             None => panic!("async task spawned more times than its pool_size"),
         }
     }
