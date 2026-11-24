@@ -19,7 +19,18 @@ type PollFn = unsafe fn(&'static TaskHeader, &mut Context<'_>) -> Poll<()>;
 ///
 /// Every spawned task's header is linked into the executor's intrusive task
 /// list through `next`.
+///
+/// Headers live in `static`s, so they can be read with `humility readvar`
+/// (by the storage's fully qualified name, e.g.
+/// `task_foo::my_task::__HUBRIS_ASYNC_TASK_STORAGE`) or from a dump, to see
+/// what each async task is waiting on. See the crate's "Debugging" docs.
 pub(crate) struct TaskHeader {
+    /// The name of the task's `async fn`.
+    #[allow(dead_code)] // Only read by debuggers.
+    name: &'static str,
+    /// The task's position in spawn order, starting from 0, which identifies
+    /// it in the executor's ringbuf. Set by `Executor::spawn`.
+    pub(crate) index: Cell<u8>,
     /// Set once the task has been spawned; never cleared.
     spawned: Cell<bool>,
     /// Polls the task's future. `None` if the task isn't spawned or has
@@ -47,11 +58,19 @@ pub(crate) struct TaskHeader {
     /// polls, so bits aren't lost if the future that asked for them is
     /// dropped before it sees them.
     pub(crate) notif_pending: Cell<u32>,
+
+    /// The kernel time at which the task was last polled, or `None` if it
+    /// hasn't been yet. Compare it with `wake_at` and the current time: a
+    /// task that hasn't been polled in a long time, with no deadline coming
+    /// up, is waiting on a notification or a `Watch`.
+    pub(crate) last_poll: Cell<Option<u64>>,
 }
 
 impl TaskHeader {
-    const fn new() -> Self {
+    const fn new(name: &'static str) -> Self {
         Self {
+            name,
+            index: Cell::new(0),
             spawned: Cell::new(false),
             poll_fn: Cell::new(None),
             future: Cell::new(core::ptr::null_mut()),
@@ -60,6 +79,7 @@ impl TaskHeader {
             wake_at: Cell::new(None),
             notif_mask: Cell::new(0),
             notif_pending: Cell::new(0),
+            last_poll: Cell::new(None),
         }
     }
 
@@ -97,10 +117,11 @@ pub struct TaskStorage<const N: usize> {
 unsafe impl<const N: usize> Sync for TaskStorage<N> {}
 
 impl<const N: usize> TaskStorage<N> {
-    #[allow(clippy::new_without_default)]
-    pub const fn new() -> Self {
+    /// Creates storage for a task named `name`, which should be the name of
+    /// its `async fn`. The name is only used for debugging.
+    pub const fn new(name: &'static str) -> Self {
         Self {
-            header: TaskHeader::new(),
+            header: TaskHeader::new(name),
             future: UnsafeCell::new(FutureBuf([MaybeUninit::uninit(); N])),
         }
     }
@@ -151,11 +172,12 @@ pub struct TaskPool<const N: usize, const POOL: usize> {
 }
 
 impl<const N: usize, const POOL: usize> TaskPool<N, POOL> {
-    #[allow(clippy::new_without_default)]
-    pub const fn new() -> Self {
+    /// Creates storage for `POOL` tasks named `name`, which should be the
+    /// name of their `async fn`. The name is only used for debugging.
+    pub const fn new(name: &'static str) -> Self {
         const { assert!(POOL > 0, "pool_size must be at least 1") };
         Self {
-            tasks: [const { TaskStorage::new() }; POOL],
+            tasks: [const { TaskStorage::new(name) }; POOL],
         }
     }
 

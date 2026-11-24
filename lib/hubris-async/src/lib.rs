@@ -84,6 +84,28 @@
 //! use needs an explicit `#[allow(clippy::disallowed_methods)]`, which also
 //! makes it easy to find. The list lives in this crate's `lint/clippy.toml`.
 //!
+//! # Debugging
+//!
+//! To Humility, a task running the executor looks like any other server
+//! task blocked in `recv`, however many async tasks it's running. To see
+//! what the async tasks are doing:
+//!
+//! - The executor's ringbuf (`hubris_async::executor::__RINGBUF`) records
+//!   each poll, with what the async task was left waiting on, plus the
+//!   timer and receive mask the executor blocked with, and the notifications
+//!   it got back. Async tasks are identified by their index: their position
+//!   in spawn order, starting from 0.
+//! - Each async task's header, in its static storage, holds its name and
+//!   index, whether it's ready to run, what it's waiting on (`wake_at` and
+//!   `notif_mask`), and when it was last polled (`last_poll`). Read it with
+//!   `humility readvar` by the storage's fully qualified name, e.g.
+//!   `task_foo::my_task::__HUBRIS_ASYNC_TASK_STORAGE`.
+//! - Every header is linked into a list, from the `no_mangle` static
+//!   `HUBRIS_ASYNC_TASKS` through each header's `next`, for tools that can
+//!   follow pointers.
+//!
+//! All of these are in a task dump too.
+//!
 //! # Concurrency
 //!
 //! Hubris tasks are single-threaded and have no user-level interrupt handlers,

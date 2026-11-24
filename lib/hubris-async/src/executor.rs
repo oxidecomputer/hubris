@@ -7,12 +7,58 @@
 use core::cell::Cell;
 use core::task::{Context, RawWaker, RawWakerVTable, Waker};
 
+use ringbuf::{ringbuf, ringbuf_entry};
 use userlib::{
     TaskId, sys_get_timer, sys_recv_notification, sys_recv_open, sys_set_timer,
 };
 
 use crate::message::Message;
 use crate::task::{SpawnToken, TaskHeader};
+
+/// Executor events, for seeing when each async task ran and what it was left
+/// waiting on. `task` is the async task's index (its position in spawn
+/// order), as recorded in its `TaskHeader`.
+#[derive(Copy, Clone, PartialEq)]
+enum Trace {
+    None,
+    /// An async task was polled at `now`. `wake_at` and `notif_mask` are what
+    /// it was waiting on afterwards; both are cleared if it completed.
+    Polled {
+        now: u64,
+        task: u8,
+        done: bool,
+        wake_at: Option<u64>,
+        notif_mask: u32,
+    },
+    /// Every async task is waiting. The executor set the timer for
+    /// `deadline` (or disabled it), and is about to block on `mask`.
+    Idle {
+        now: u64,
+        deadline: Option<u64>,
+        mask: u32,
+    },
+    /// The kernel delivered notification `bits`.
+    Notified {
+        now: u64,
+        bits: u32,
+    },
+}
+
+ringbuf!(Trace, 32, Trace::None, no_dedup);
+
+/// Head of the intrusive list of spawned tasks, newest first.
+///
+/// This is a `no_mangle` static, rather than a field of [`Executor`], so that
+/// debugging tools can find every async task's header by walking it. There
+/// should only be one executor per Hubris task (it owns the timer), so
+/// nothing is lost by sharing it.
+#[unsafe(no_mangle)]
+static HUBRIS_ASYNC_TASKS: TaskList = TaskList(Cell::new(None));
+
+struct TaskList(Cell<Option<&'static TaskHeader>>);
+
+// Safety: Hubris tasks are single-threaded; see the crate docs.
+unsafe impl Sync for TaskList {}
 
 /// A single-threaded executor that runs statically-allocated async tasks
 /// inside one Hubris task.
@@ -25,9 +71,9 @@ use crate::task::{SpawnToken, TaskHeader};
 ///   messages synchronously while async tasks run in the background, or
 /// - [`Executor::step`] and [`Executor::handle_notification`], for plugging
 ///   into some other receive loop, such as `idol_runtime::dispatch`.
+///
+/// Each Hubris task should have at most one executor.
 pub struct Executor {
-    /// Head of the intrusive list of spawned tasks.
-    tasks: Cell<Option<&'static TaskHeader>>,
     /// The notification bit(s) to use for this task's timer.
     timer_mask: u32,
     /// The notification mask computed by the last `step`.
@@ -48,7 +94,6 @@ impl Executor {
             None => panic!("hubris-async was built outside of `cargo xtask`"),
         };
         Self {
-            tasks: Cell::new(None),
             timer_mask,
             mask: Cell::new(timer_mask),
         }
@@ -56,10 +101,23 @@ impl Executor {
 
     /// Adds a task to the executor. It is first polled by the next
     /// [`step`](Executor::step).
+    ///
+    /// # Panics
+    ///
+    /// If more than 256 tasks are spawned.
     pub fn spawn(&self, token: SpawnToken) {
         let header = token.header;
-        header.next.set(self.tasks.get());
-        self.tasks.set(Some(header));
+        let head = HUBRIS_ASYNC_TASKS.0.get();
+        let index = match head {
+            None => 0,
+            Some(h) => match h.index.get().checked_add(1) {
+                Some(i) => i,
+                None => panic!("too many async tasks"),
+            },
+        };
+        header.index.set(index);
+        header.next.set(head);
+        HUBRIS_ASYNC_TASKS.0.set(Some(header));
     }
 
     /// Runs async tasks until none of them can make progress, then gets
@@ -89,6 +147,11 @@ impl Executor {
                     );
                 }
                 self.mask.set(notif_mask | self.timer_mask);
+                ringbuf_entry!(Trace::Idle {
+                    now,
+                    deadline,
+                    mask: self.mask.get(),
+                });
                 break deadline;
             }
             // Polling may have readied other tasks or changed what they're
@@ -116,6 +179,10 @@ impl Executor {
     /// Timer bits are ignored; timers are checked against the clock in
     /// `step`. Bits nobody is waiting on are dropped.
     pub fn handle_notification(&self, bits: u32) {
+        ringbuf_entry!(Trace::Notified {
+            now: sys_get_timer().now,
+            bits,
+        });
         for task in self.iter() {
             let got = bits & task.notif_mask.get();
             if got != 0 {
@@ -165,7 +232,7 @@ impl Executor {
     }
 
     fn iter(&self) -> impl Iterator<Item = &'static TaskHeader> {
-        core::iter::successors(self.tasks.get(), |t| t.next.get())
+        core::iter::successors(HUBRIS_ASYNC_TASKS.0.get(), |t| t.next.get())
     }
 
     /// Marks every task whose deadline is at or before `now` as ready, and
@@ -200,6 +267,9 @@ impl Executor {
             };
             polled = true;
 
+            let now = sys_get_timer().now;
+            task.last_poll.set(Some(now));
+
             // The task re-registers whatever it's still waiting on as it's
             // polled.
             task.clear_interest();
@@ -207,10 +277,18 @@ impl Executor {
             let waker = waker_for(task);
             let mut cx = Context::from_waker(&waker);
             // Safety: `poll_fn` is only `Some` while the future is live.
-            if unsafe { poll(task, &mut cx) }.is_ready() {
+            let done = unsafe { poll(task, &mut cx) }.is_ready();
+            if done {
                 task.poll_fn.set(None);
                 task.clear_interest();
             }
+            ringbuf_entry!(Trace::Polled {
+                now,
+                task: task.index.get(),
+                done,
+                wake_at: task.wake_at.get(),
+                notif_mask: task.notif_mask.get(),
+            });
         }
         polled
     }
