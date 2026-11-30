@@ -21,6 +21,10 @@ use crate::task::{SpawnToken, TaskHeader};
 #[derive(Copy, Clone, PartialEq)]
 enum Trace {
     None,
+    Polling {
+        now: u64,
+        task: u8,
+    },
     /// An async task was polled at `now`. `wake_at` and `notif_mask` are what
     /// it was waiting on afterwards; both are cleared if it completed.
     Polled {
@@ -286,6 +290,10 @@ impl Executor {
 
             let now = sys_get_timer().now;
             task.last_poll.set(Some(now));
+            ringbuf_entry!(Trace::Polling {
+                now,
+                task: task.index.get(),
+            });
 
             // The task re-registers whatever it's still waiting on as it's
             // polled.
@@ -302,7 +310,7 @@ impl Executor {
                 task.clear_interest();
             }
             ringbuf_entry!(Trace::Polled {
-                now,
+                now: sys_get_timer().now,
                 task: task.index.get(),
                 done,
                 wake_at: task.wake_at.get(),
