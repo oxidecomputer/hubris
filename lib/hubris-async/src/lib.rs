@@ -103,6 +103,14 @@
 //! - Every header is linked into a list, from the `no_mangle` static
 //!   `HUBRIS_ASYNC_TASKS` through each header's `next`, for tools that can
 //!   follow pointers.
+//! - While an async task is being polled, the `no_mangle` static
+//!   `HUBRIS_ASYNC_POLLING` points to its header. If the Hubris task panics
+//!   or faults inside a poll, this says which async task was running.
+//!
+//! `humility async` reads the headers and `HUBRIS_ASYNC_POLLING`, and also
+//! decodes each task's future to show the `.await` it's suspended at. It reads hubris-async's types
+//! and fields by name, so renaming or restructuring them (they're marked
+//! "Read by `humility async`") needs a matching change in Humility.
 //!
 //! All of these are in a task dump too.
 //!

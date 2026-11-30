@@ -24,6 +24,9 @@ type PollFn = unsafe fn(&'static TaskHeader, &mut Context<'_>) -> Poll<()>;
 /// (by the storage's fully qualified name, e.g.
 /// `task_foo::my_task::__HUBRIS_ASYNC_TASK_STORAGE`) or from a dump, to see
 /// what each async task is waiting on. See the crate's "Debugging" docs.
+///
+/// Read by `humility async`: `spawned`, `poll_fn`, `index`, `ready`, `wake_at`,
+/// `notif_mask`, `notif_pending` and `last_poll`, by name.
 pub(crate) struct TaskHeader {
     /// The name of the task's `async fn`. Set when the task is spawned.
     #[allow(dead_code)] // Only read by debuggers.
@@ -107,6 +110,8 @@ struct FutureBuf<const N: usize>([MaybeUninit<u8>; N]);
 ///
 /// You normally don't use this directly; the [`#[task]`](crate::task) macro
 /// declares one sized for your `async fn`.
+///
+/// Read by `humility async`, which finds `header` and `future` by name.
 pub struct TaskStorage<const N: usize> {
     header: TaskHeader,
     future: UnsafeCell<FutureBuf<N>>,
@@ -170,6 +175,8 @@ impl<const N: usize> TaskStorage<N> {
 /// You normally don't use this directly; the [`#[task]`](crate::task) macro
 /// declares one sized for your `async fn`, with `POOL` set by its `pool_size`
 /// argument (1 by default).
+///
+/// Read by `humility async`, which finds `tasks` by name.
 pub struct TaskPool<const N: usize, const POOL: usize> {
     tasks: [TaskStorage<N>; POOL],
 }

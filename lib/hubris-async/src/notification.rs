@@ -28,6 +28,8 @@ pub fn wait(mask: u32) -> Notification {
 }
 
 /// Future returned by [`wait`].
+///
+/// Read by `humility async`, which recognizes it by its path and reads `mask`.
 #[must_use = "futures do nothing unless awaited"]
 pub struct Notification {
     mask: u32,

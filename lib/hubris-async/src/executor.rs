@@ -60,6 +60,23 @@ struct TaskList(Cell<Option<&'static TaskHeader>>);
 // Safety: Hubris tasks are single-threaded; see the crate docs.
 unsafe impl Sync for TaskList {}
 
+/// The header of the async task being polled, if any.
+///
+/// A task's `wake_at` and `notif_mask` are cleared just before it's polled,
+/// and the ringbuf records the poll only once it returns, so without this a
+/// dump taken after an async task panics would show it waiting on nothing.
+/// It's a `no_mangle` static for debugging tools, like
+/// [`HUBRIS_ASYNC_TASKS`].
+///
+/// Read by `humility async`, by name.
+#[unsafe(no_mangle)]
+static HUBRIS_ASYNC_POLLING: Polling = Polling(Cell::new(None));
+
+struct Polling(Cell<Option<&'static TaskHeader>>);
+
+// Safety: Hubris tasks are single-threaded; see the crate docs.
+unsafe impl Sync for Polling {}
+
 /// A single-threaded executor that runs statically-allocated async tasks
 /// inside one Hubris task.
 ///
@@ -276,8 +293,10 @@ impl Executor {
 
             let waker = waker_for(task);
             let mut cx = Context::from_waker(&waker);
+            HUBRIS_ASYNC_POLLING.0.set(Some(task));
             // Safety: `poll_fn` is only `Some` while the future is live.
             let done = unsafe { poll(task, &mut cx) }.is_ready();
+            HUBRIS_ASYNC_POLLING.0.set(None);
             if done {
                 task.poll_fn.set(None);
                 task.clear_interest();

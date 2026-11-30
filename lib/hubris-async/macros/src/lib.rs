@@ -170,6 +170,9 @@ fn expand_task(attr: TokenStream2, f: ItemFn) -> syn::Result<TokenStream2> {
     // signature, so it shows up as `name::name` in symbols and panics. The
     // static's name is mangled so it can't collide with anything the body
     // can see. A task without `pool_size` gets a pool of one.
+    //
+    // `humility async` relies on this shape: it finds each task by the
+    // storage's name, and its future type as `name::name::{async_fn_env#0}`.
     let storage = format_ident!("__HUBRIS_ASYNC_TASK_STORAGE");
     Ok(quote! {
         #(#attrs)*
