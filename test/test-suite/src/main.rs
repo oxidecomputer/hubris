@@ -227,7 +227,7 @@ fn test_recv_reply_fault() {
     userlib::sys_reply_fault(assist, ReplyFaultReason::AccessViolation);
 
     // Ask the kernel to report the assistant's state.
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
     let this_task =
         TaskId::for_index_and_gen(TaskIndex(1), Generation::default());
     let this_task = userlib::sys_refresh_task_id(this_task);
@@ -267,7 +267,7 @@ fn test_fault(op: AssistOp, arg: u32) -> FaultInfo {
     // Don't actually care about the response in this case
 
     // Ask the kernel to report the assistant's state.
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
 
     match status {
         TaskState::Faulted {
@@ -453,7 +453,7 @@ fn test_fault_superinjection() {
 
 fn test_fault_selfinjection() {
     assert_eq!(
-        test_fault(AssistOp::FaultTask, ASSIST.get_task_index().into()),
+        test_fault(AssistOp::FaultTask, ASSIST.get_task_index().0 as u32),
         FaultInfo::SyscallUsage(UsageError::IllegalTask)
     );
 }
@@ -476,7 +476,7 @@ fn test_panic() {
     // Don't actually care about the response in this case
 
     // Read status back from the kernel and check it.
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
     assert!(matches!(
         status,
         TaskState::Faulted {
@@ -989,7 +989,7 @@ fn test_restart_taskgen() {
     assert_eq!(len, 4);
 
     // Read status back from the kernel, check it, and bounce the assistant.
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
     assert!(matches!(
         status,
         TaskState::Faulted {
@@ -1368,7 +1368,7 @@ fn test_task_status() {
         assert_eq!(rc, 0);
         assert_eq!(len, 4);
 
-        let status = kipc::read_task_status(ASSIST.get_task_index().into());
+        let status = kipc::read_task_status(ASSIST.get_task_index());
 
         if let TaskState::Faulted { fault, .. } = status {
             assert_eq!(id, NUM_TASKS);
@@ -1386,7 +1386,7 @@ fn test_task_status() {
 
 fn test_task_fault_injection() {
     // Assistant should be fine
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
     match status {
         TaskState::Healthy(..) => {}
         _ => {
@@ -1395,14 +1395,14 @@ fn test_task_fault_injection() {
     }
 
     // Inject a fault into it
-    kipc::fault_task(ASSIST.get_task_index().into());
+    kipc::fault_task(ASSIST.get_task_index());
 
     // Assistant should now be faulted, indicating us as the injector
-    let status = kipc::read_task_status(ASSIST.get_task_index().into());
+    let status = kipc::read_task_status(ASSIST.get_task_index());
 
     if let TaskState::Faulted { fault, .. } = status {
         if let FaultInfo::Injected(injector) = fault {
-            assert_eq!(injector.index(), SUITE.get_task_index().into());
+            assert_eq!(injector.index(), SUITE.get_task_index());
         } else {
             panic!("unexpected fault: {:?}", fault);
         }
@@ -1562,7 +1562,7 @@ fn test_read_panic_message() {
 
     let mut buf = [0u8; userlib::PANIC_MESSAGE_MAX_LEN];
 
-    match kipc::read_panic_message(ASSIST.get_task_index().into(), &mut buf) {
+    match kipc::read_panic_message(ASSIST.get_task_index(), &mut buf) {
         Err(userlib::ReadPanicMessageError::TaskNotPanicked) => {}
         x => panic!("expected `Err(TaskNotPanicked)`, got: {x:?}"),
     }
@@ -1579,8 +1579,7 @@ fn test_read_panic_message() {
     );
 
     let mut msg_chunks =
-        kipc::read_panic_message(ASSIST.get_task_index().into(), &mut buf)
-            .unwrap();
+        kipc::read_panic_message(ASSIST.get_task_index(), &mut buf).unwrap();
     // it should look kinda like a panic message (but since the line number may
     // change, don't make assertions about the entire contents of the string...
     let msg = msg_chunks
@@ -1632,7 +1631,7 @@ fn idol_handle() -> test_idol_api::IdolTest {
 
 /// Restarts the assistant task.
 fn restart_assistant() {
-    kipc::reinit_task(ASSIST.get_task_index().into(), true);
+    kipc::reinit_task(ASSIST.get_task_index(), true);
 }
 
 /// Contacts the runner task to read (and clear) its accumulated set of
@@ -1654,7 +1653,7 @@ fn main() -> ! {
     // Work out the assistant generation. Restart it to ensure it's running
     // before we try talking to it. TODO: this is kind of gross, we need a way
     // to just ask.
-    kipc::reinit_task(ASSIST.get_task_index().into(), true);
+    kipc::reinit_task(ASSIST.get_task_index(), true);
     loop {
         let assist = assist_task_id();
         let challenge = 0xDEADBEEF_u32;
