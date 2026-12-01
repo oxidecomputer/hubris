@@ -198,7 +198,9 @@ impl SysConfig {
                 Some(ExtiDispatch {
                     port: #port,
                     task: userlib::TaskId::for_index_and_gen(
-                        hubris_num_tasks::Task::#task as usize,
+                        userlib::TaskIndex(
+                            hubris_num_tasks::Task::#task as usize
+                        ),
                         userlib::Generation::ZERO,
                     ),
                     mask: crate::notifications::#task::#note,

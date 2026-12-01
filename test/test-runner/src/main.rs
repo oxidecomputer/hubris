@@ -171,7 +171,7 @@ fn main() -> ! {
 fn find_and_report_fault() -> bool {
     let mut tester_faulted = false;
     for i in 0..hubris_num_tasks::NUM_TASKS {
-        let s = kipc::read_task_status(i);
+        let s = kipc::read_task_status(i.into());
         if let TaskState::Faulted { .. } = s
             && i == TEST_TASK
         {
@@ -184,12 +184,12 @@ fn find_and_report_fault() -> bool {
 /// Restart faulted tasks (other than the test suite task)
 fn restart_faulted_tasks() {
     for i in 0..hubris_num_tasks::NUM_TASKS {
-        let s = kipc::read_task_status(i);
+        let s = kipc::read_task_status(i.into());
         if let TaskState::Faulted { .. } = s
             && i != TEST_TASK
         {
             ringbuf_entry!(Trace::RestartingTask(i));
-            kipc::reinit_task(i, true);
+            kipc::reinit_task(i.into(), true);
         }
     }
 }

@@ -51,7 +51,7 @@ use core::sync::atomic::{AtomicU32, Ordering};
 use armv6m_atomic_hack::AtomicU32Ext;
 
 use ringbuf::{ringbuf, ringbuf_entry};
-use userlib::{FromPrimitive, kipc};
+use userlib::{FromPrimitive, TaskIndex, kipc};
 
 /// The actual requests that we honor from an external source entity
 #[derive(FromPrimitive, Copy, Clone, Debug, Eq, PartialEq)]
@@ -69,9 +69,6 @@ enum Error {
     BadTask,
     BadRequest,
 }
-
-#[derive(Copy, Clone, Debug, Eq, PartialEq)]
-struct TaskIndex(u16);
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 enum Trace {
@@ -137,7 +134,7 @@ fn check_inner(states: &mut [TaskStatus], now: u64) -> Result<bool, Error> {
     // Ensure the task index is in range.
     let state = states.get_mut(ndx).ok_or(Error::BadTask)?;
 
-    let task = TaskIndex(ndx as u16);
+    let task = TaskIndex(ndx);
     ringbuf_entry!(Trace::Request(request, task));
 
     match request {
@@ -161,7 +158,7 @@ fn check_inner(states: &mut [TaskStatus], now: u64) -> Result<bool, Error> {
             // Note that this command does _not_ clear task holds! For that, you
             // must issue Release, below. This means it's useful for starting
             // the task but still catching it on the _next_ fault.
-            kipc::reinit_task(ndx, true);
+            kipc::reinit_task(task, true);
         }
 
         Request::Release => {
@@ -171,7 +168,7 @@ fn check_inner(states: &mut [TaskStatus], now: u64) -> Result<bool, Error> {
             state.disposition = Disposition::Restart;
             if matches!(state.state, TaskState::HoldFault) {
                 state.state = TaskState::Running { started_at: now };
-                kipc::reinit_task(ndx, true);
+                kipc::reinit_task(task, true);
             }
         }
 
@@ -181,7 +178,7 @@ fn check_inner(states: &mut [TaskStatus], now: u64) -> Result<bool, Error> {
             // And make its day substantially worse. This will cause us
             // to be notified, and the fault will be processed and
             // logged on the next iteration through the server loop.
-            kipc::fault_task(ndx);
+            kipc::fault_task(task);
         }
     }
 

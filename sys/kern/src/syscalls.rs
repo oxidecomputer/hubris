@@ -12,7 +12,7 @@
 //! the signature:
 //!
 //! ```ignore
-//! fn syscall(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError>;
+//! fn syscall(tasks: &mut TaskTable, caller: TaskIndex) -> Result<NextTask, UserError>;
 //! ```
 //!
 //! `tasks` is the task table, and `caller` is the index of the task within it
@@ -32,14 +32,14 @@ use core::sync::atomic::{AtomicBool, Ordering};
 
 use abi::{
     FaultInfo, IrqControlArg, IrqStatus, LeaseAttributes, SchedState, Sysnum,
-    TaskId, TaskState, ULease, UsageError,
+    TaskId, TaskIndex, TaskState, ULease, UsageError,
 };
 use unwrap_lite::UnwrapLite;
 
 use crate::arch::{self, Arch as _};
 use crate::err::{InteractFault, UserError};
 use crate::startup::with_task_table;
-use crate::task::{self, ArchState, NextTask, Task, current_id};
+use crate::task::{self, ArchState, NextTask, Task, TaskTable, current_id};
 use crate::time::Timestamp;
 use crate::umem::{USlice, safe_copy};
 
@@ -72,7 +72,7 @@ pub unsafe extern "C" fn syscall_entry(nr: u32, task: *mut Task) {
     // task pointer.
     let idx = unsafe {
         let t = &*task;
-        usize::from(t.descriptor().index)
+        TaskIndex::from(t.descriptor().index)
     };
 
     with_task_table(|tasks| {
@@ -117,7 +117,11 @@ pub unsafe extern "C" fn syscall_entry(nr: u32, task: *mut Task) {
 
 /// Factored out of `syscall_entry` to encapsulate the bits that don't need
 /// unsafe.
-fn safe_syscall_entry(nr: u32, current: usize, tasks: &mut [Task]) -> NextTask {
+fn safe_syscall_entry(
+    nr: u32,
+    current: TaskIndex,
+    tasks: &mut TaskTable,
+) -> NextTask {
     let res = match Sysnum::try_from(nr) {
         Ok(Sysnum::Send) => send(tasks, current),
         Ok(Sysnum::Recv) => recv(tasks, current),
@@ -163,7 +167,10 @@ fn safe_syscall_entry(nr: u32, current: usize, tasks: &mut [Task]) -> NextTask {
 /// # Panics
 ///
 /// If `caller` is out of range for `tasks`.
-fn send(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
+fn send(
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+) -> Result<NextTask, UserError> {
     // Extract callee.
     let callee_id = tasks[caller].save().as_send_args().callee;
 
@@ -243,7 +250,10 @@ fn send(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
 /// # Panics
 ///
 /// If `caller` is out of range for `tasks`.
-fn recv(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
+fn recv(
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+) -> Result<NextTask, UserError> {
     // `take_notifications` interprets the new notification mask and finds out
     // if notifications are pending.
     if let Some(firing) = tasks[caller].take_notifications() {
@@ -368,7 +378,10 @@ fn recv(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
 /// # Panics
 ///
 /// If `caller` is out of range for `tasks`.
-fn reply(tasks: &mut [Task], caller: usize) -> Result<NextTask, FaultInfo> {
+fn reply(
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+) -> Result<NextTask, FaultInfo> {
     // Extract the target of the reply.
     let reply_args = tasks[caller].save().as_reply_args();
     let callee = reply_args.callee;
@@ -487,8 +500,8 @@ fn get_timer(task: &mut Task, now: Timestamp) -> NextTask {
 }
 
 fn borrow_read(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     // Collect parameters from caller.
     let args = tasks[caller].save().as_borrow_args();
@@ -530,8 +543,8 @@ fn borrow_read(
 }
 
 fn borrow_write(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     // Collect parameters from caller.
     let args = tasks[caller].save().as_borrow_args();
@@ -573,8 +586,8 @@ fn borrow_write(
 }
 
 fn borrow_info(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     // Collect parameters from caller.
     let args = tasks[caller].save().as_borrow_args();
@@ -590,9 +603,9 @@ fn borrow_info(
 }
 
 fn borrow_lease(
-    tasks: &mut [Task],
-    caller: usize,
-    lender: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+    lender: TaskIndex,
     lease_number: usize,
     offset: usize,
 ) -> Result<ULease, UserError> {
@@ -690,9 +703,9 @@ fn borrow_lease(
 /// `Ok(())`. Task-switching is the caller's responsibility, because we don't
 /// have enough information here.
 fn deliver(
-    tasks: &mut [Task],
-    caller: usize,
-    callee: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+    callee: TaskIndex,
 ) -> Result<(), InteractFault> {
     let caller_id = task::current_id(tasks, caller);
 
@@ -731,8 +744,8 @@ fn deliver(
 }
 
 fn irq_control(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     let args = tasks[caller].save().as_irq_args();
 
@@ -750,11 +763,9 @@ fn irq_control(
     };
     let also_clear_pending = control.contains(IrqControlArg::CLEAR_PENDING);
 
-    let caller = caller as u32;
-
     let irqs = crate::startup::HUBRIS_TASK_IRQ_LOOKUP
         .get(abi::InterruptOwner {
-            task: caller,
+            task: caller.0 as u32,
             notification: args.notification_bitmask,
         })
         .ok_or(UserError::Unrecoverable(FaultInfo::SyscallUsage(
@@ -769,32 +780,33 @@ fn irq_control(
 }
 
 fn explicit_panic(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     // It's the easiest syscall!
     Ok(task::force_fault(tasks, caller, FaultInfo::Panic))
 }
 
 fn refresh_task_id(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     let peer = tasks[caller].save().as_refresh_task_id_args().task_id;
     let peer = peer.index(); // discard original generation
 
-    if peer < tasks.len() {
-        let tid = task::current_id(tasks, peer);
-        tasks[caller].save_mut().set_refresh_task_id_result(tid);
-        Ok(NextTask::Same)
-    } else {
-        Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
+    let Some(tid) = task::try_current_id(tasks, peer) else {
+        return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
-        )))
-    }
+        )));
+    };
+    tasks[caller].save_mut().set_refresh_task_id_result(tid);
+    Ok(NextTask::Same)
 }
 
-fn post(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
+fn post(
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
+) -> Result<NextTask, UserError> {
     let args = tasks[caller].save().as_post_args();
     let peer_id = args.task_id;
 
@@ -828,8 +840,8 @@ fn post(tasks: &mut [Task], caller: usize) -> Result<NextTask, UserError> {
 ///
 /// If `caller` is out of range for `tasks`.
 fn reply_fault(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, FaultInfo> {
     let caller_id = current_id(tasks, caller);
 
@@ -888,15 +900,15 @@ fn reply_fault(
 ///    the notification mask is pending, the [`IrqStatus::PENDING`] bit will be
 ///    set, and so on).
 fn irq_status(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     let args = tasks[caller].save().as_irq_status_args();
 
     // Look up which IRQs are mapped to the calling task.
     let irqs = crate::startup::HUBRIS_TASK_IRQ_LOOKUP
         .get(abi::InterruptOwner {
-            task: caller as u32,
+            task: caller.0 as u32,
             notification: args.notification_bitmask,
         })
         .ok_or(UserError::Unrecoverable(FaultInfo::SyscallUsage(

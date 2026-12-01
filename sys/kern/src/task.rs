@@ -8,7 +8,7 @@ use core::ops::Range;
 
 use abi::{
     Addr, FaultInfo, FaultSource, Generation, ReplyFaultReason, SchedState,
-    TaskId, TaskState, ULease, UsageError,
+    TaskId, TaskIndex, TaskState, ULease, UsageError,
 };
 use zerocopy::{FromBytes, Immutable, KnownLayout};
 
@@ -789,7 +789,7 @@ pub enum NextTask {
     Other,
     /// We need to switch tasks, and we already know which one should run next.
     /// This is an optimization available in certain IPC cases.
-    Specific(usize),
+    Specific(TaskIndex),
 }
 
 impl NextTask {
@@ -814,7 +814,10 @@ impl NextTask {
 
 /// Processes all enabled timers in the task table, posting notifications for
 /// any that have expired by `current_time` (and disabling them atomically).
-pub fn process_timers(tasks: &mut [Task], current_time: Timestamp) -> NextTask {
+pub fn process_timers(
+    tasks: &mut TaskTable,
+    current_time: Timestamp,
+) -> NextTask {
     let mut sched_hint = NextTask::Same;
     for (index, task) in tasks.iter_mut().enumerate() {
         if let Some(deadline) = task.timer.deadline
@@ -822,7 +825,7 @@ pub fn process_timers(tasks: &mut [Task], current_time: Timestamp) -> NextTask {
         {
             task.timer.deadline = None;
             let task_hint = if task.post(task.timer.to_post) {
-                NextTask::Specific(index)
+                NextTask::Specific(TaskIndex(index))
             } else {
                 NextTask::Same
             };
@@ -839,15 +842,15 @@ pub fn process_timers(tasks: &mut [Task], current_time: Timestamp) -> NextTask {
 ///
 /// On failure, indicates the condition by `UserError`.
 pub fn check_task_id_against_table(
-    table: &[Task],
+    table: &TaskTable,
     id: TaskId,
-) -> Result<usize, UserError> {
-    if id.index() >= table.len() {
-        return Err(FaultInfo::SyscallUsage(UsageError::TaskOutOfRange).into());
-    }
-
+) -> Result<TaskIndex, UserError> {
+    let index = id.index();
     // Check for dead task ID.
-    let table_generation = table[id.index()].generation();
+    let Some(table_generation) = table.get(index).map(|t| t.generation())
+    else {
+        return Err(FaultInfo::SyscallUsage(UsageError::TaskOutOfRange).into());
+    };
 
     if table_generation != id.generation() {
         let code = abi::dead_response_code(table_generation);
@@ -855,13 +858,13 @@ pub fn check_task_id_against_table(
         return Err(UserError::Recoverable(code, NextTask::Same));
     }
 
-    Ok(id.index())
+    Ok(index)
 }
 
 /// Selects a new task to run after `previous`. Tries to be fair, kind of.
 ///
 /// If no tasks are runnable, the kernel panics.
-pub fn select(previous: usize, tasks: &mut [Task]) -> &mut Task {
+pub fn select(previous: TaskIndex, tasks: &mut TaskTable) -> &mut Task {
     match priority_scan(previous, tasks, |t| t.is_runnable()) {
         Some(index) => &mut tasks[index],
         None => panic!(),
@@ -883,18 +886,18 @@ pub fn select(previous: usize, tasks: &mut [Task]) -> &mut Task {
 ///
 /// On success, the return value is the task's index in the task table.
 pub fn priority_scan(
-    previous: usize,
-    tasks: &[Task],
+    previous: TaskIndex,
+    tasks: &TaskTable,
     pred: impl Fn(&Task) -> bool,
-) -> Option<usize> {
-    let mut pos = previous;
+) -> Option<TaskIndex> {
+    let mut pos = previous.0;
     let mut choice: Option<(usize, &Task)> = None;
     for _step_no in 0..tasks.len() {
         pos = pos.wrapping_add(1);
         if pos >= tasks.len() {
             pos = 0;
         }
-        let t = &tasks[pos];
+        let t = &tasks[TaskIndex(pos)];
         if !pred(t) {
             continue;
         }
@@ -908,7 +911,7 @@ pub fn priority_scan(
         choice = Some((pos, t));
     }
 
-    choice.map(|(idx, _t)| idx)
+    choice.map(|(idx, _t)| TaskIndex(idx))
 }
 
 /// Puts a task into a forced fault condition.
@@ -929,8 +932,8 @@ pub fn priority_scan(
 /// makes it harder to forget to request rescheduling. If you're faulting
 /// some other task you can explicitly ignore the result.
 pub fn force_fault(
-    tasks: &mut [Task],
-    index: usize,
+    tasks: &mut TaskTable,
+    index: TaskIndex,
     fault: FaultInfo,
 ) -> NextTask {
     let task = &mut tasks[index];
@@ -948,10 +951,10 @@ pub fn force_fault(
             }
         }
     };
-    let supervisor_awoken =
-        tasks[0].post(NotificationSet(HUBRIS_FAULT_NOTIFICATION));
+    let supervisor_awoken = tasks[TaskIndex::SUPERVISOR]
+        .post(NotificationSet(HUBRIS_FAULT_NOTIFICATION));
     if supervisor_awoken {
-        NextTask::Specific(0)
+        NextTask::Specific(TaskIndex::SUPERVISOR)
     } else {
         NextTask::Other
     }
@@ -959,6 +962,93 @@ pub fn force_fault(
 
 /// Produces a current `TaskId` (i.e. one with the correct generation) for
 /// `tasks[index]`.
-pub fn current_id(tasks: &[Task], index: usize) -> TaskId {
+///
+/// # Panics
+/// If `index` is not a valid task index in the table
+pub fn current_id(tasks: &TaskTable, index: TaskIndex) -> TaskId {
     TaskId::for_index_and_gen(index, tasks[index].generation())
+}
+
+/// Produces a current `TaskId` (i.e. one with the correct generation) for
+/// `tasks[index]`.  Returns `None` if `index` is not valid
+pub fn try_current_id(tasks: &TaskTable, index: TaskIndex) -> Option<TaskId> {
+    tasks
+        .get(index)
+        .map(|t| TaskId::for_index_and_gen(index, t.generation()))
+}
+
+/// Array of task handles, accessed through a [`TaskIndex`]
+#[repr(transparent)]
+pub struct TaskTable([Task; crate::startup::HUBRIS_TASK_COUNT]);
+
+#[allow(clippy::len_without_is_empty)]
+impl TaskTable {
+    #[inline(always)]
+    pub fn len(&self) -> usize {
+        self.0.len()
+    }
+
+    #[inline(always)]
+    pub fn get(&self, i: TaskIndex) -> Option<&Task> {
+        self.0.get(i.0)
+    }
+
+    #[inline(always)]
+    pub fn iter_mut(&mut self) -> impl Iterator<Item = &mut Task> {
+        self.0.iter_mut()
+    }
+
+    #[inline(always)]
+    pub fn iter(&mut self) -> impl Iterator<Item = &Task> {
+        self.0.iter()
+    }
+
+    /// Utility routine for getting `&mut` to _two_ elements of a slice, at
+    /// indexes `i` and `j`. `i` and `j` must be distinct, or this will panic.
+    #[inline(always)]
+    pub fn index2_distinct(
+        &mut self,
+        i: TaskIndex,
+        j: TaskIndex,
+    ) -> (&mut Task, &mut Task) {
+        if i.0 < self.0.len() && j.0 < self.0.len() && i.0 != j.0 {
+            let base = self.0.as_mut_ptr();
+            // Safety:
+            // - i is a valid offset for elements (checked above), base.add(i) is ok
+            // - j is a valid offset for elements (checked above), base.add(j) is ok
+            // - i and j do not alias (checked above), so we can dereference both
+            // - The &muts are returned with the same lifetime as elements,
+            //   preventing the caller from producing further aliasing.
+            unsafe {
+                let iptr = base.add(i.0);
+                let jptr = base.add(j.0);
+                (&mut *iptr, &mut *jptr)
+            }
+        } else {
+            panic!()
+        }
+    }
+}
+
+impl core::ops::Index<TaskIndex> for TaskTable {
+    type Output = Task;
+    #[inline(always)]
+    fn index(&self, index: TaskIndex) -> &Self::Output {
+        &self.0[index.0]
+    }
+}
+
+impl core::ops::Index<core::ops::RangeFrom<TaskIndex>> for TaskTable {
+    type Output = [Task];
+    #[inline(always)]
+    fn index(&self, index: core::ops::RangeFrom<TaskIndex>) -> &Self::Output {
+        &self.0[index.start.0..]
+    }
+}
+
+impl core::ops::IndexMut<TaskIndex> for TaskTable {
+    #[inline(always)]
+    fn index_mut(&mut self, index: TaskIndex) -> &mut Self::Output {
+        &mut self.0[index.0]
+    }
 }

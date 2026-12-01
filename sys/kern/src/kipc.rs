@@ -4,19 +4,19 @@
 
 //! Implementation of IPC operations on the virtual kernel task.
 
-use abi::{FaultInfo, Kipcnum, SchedState, TaskState, UsageError};
+use abi::{FaultInfo, Kipcnum, SchedState, TaskIndex, TaskState, UsageError};
 use core::mem::size_of;
 use unwrap_lite::UnwrapLite;
 
 use crate::arch::{self, Arch as _};
 use crate::err::UserError;
-use crate::task::{ArchState, NextTask, Task, current_id};
+use crate::task::{ArchState, NextTask, Task, TaskTable, try_current_id};
 use crate::umem::{USlice, safe_copy};
 
 /// Message dispatcher.
 pub fn handle_kernel_message(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
 ) -> Result<NextTask, UserError> {
     // Copy out arguments.
     let args = tasks[caller].save().as_send_args();
@@ -55,7 +55,11 @@ pub fn handle_kernel_message(
         }
     }
 }
-fn reset(_tasks: &mut [Task], _caller: usize, _message: USlice<u8>) -> ! {
+fn reset(
+    _tasks: &mut TaskTable,
+    _caller: TaskIndex,
+    _message: USlice<u8>,
+) -> ! {
     arch::ArchImpl::reset()
 }
 
@@ -93,19 +97,20 @@ where
 }
 
 fn read_task_status(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
     response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let index: u32 = deserialize_message(&tasks[caller], message)?;
-    if index as usize >= tasks.len() {
+    let index = TaskIndex(index as usize);
+
+    // cache other state before taking out a mutable borrow on tasks
+    let Some(other_state) = tasks.get(index).map(|t| *t.state()) else {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
         )));
-    }
-    // cache other state before taking out a mutable borrow on tasks
-    let other_state = *tasks[index as usize].state();
+    };
 
     let response_len =
         serialize_response(&mut tasks[caller], response, &other_state)?;
@@ -116,19 +121,18 @@ fn read_task_status(
 }
 
 fn reinit_task(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let (index, start): (u32, bool) =
         deserialize_message(&tasks[caller], message)?;
-    let index = index as usize;
-    if index >= tasks.len() {
+    let index = TaskIndex(index as usize);
+    let Some(old_id) = try_current_id(tasks, index) else {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
         )));
-    }
-    let old_id = current_id(tasks, index);
+    };
     tasks[index].reinitialize();
     if start {
         tasks[index].set_healthy_state(SchedState::Runnable);
@@ -143,7 +147,7 @@ fn reinit_task(
         // Just to make this a little easier to think about, don't check either
         // of the tasks involved in the restart operation. Neither should be
         // affected anyway.
-        if i == caller || i == index {
+        if TaskIndex(i) == caller || TaskIndex(i) == index {
             continue;
         }
 
@@ -191,26 +195,24 @@ fn reinit_task(
 /// which the caller should be instead explicitly panicking).
 ///
 fn fault_task(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let index: u32 = deserialize_message(&tasks[caller], message)?;
-    let index = index as usize;
+    let index = TaskIndex(index as usize);
 
-    if index == 0 || index == caller {
+    if index == TaskIndex::SUPERVISOR || index == caller {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::IllegalTask,
         )));
     }
 
-    if index >= tasks.len() {
+    let Some(id) = try_current_id(tasks, caller) else {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
         )));
-    }
-
-    let id = current_id(tasks, caller);
+    };
     let _ = crate::task::force_fault(tasks, index, FaultInfo::Injected(id));
     tasks[caller].save_mut().set_send_response_and_length(0, 0);
 
@@ -218,8 +220,8 @@ fn fault_task(
 }
 
 fn read_image_id(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let id =
@@ -233,27 +235,27 @@ fn read_image_id(
 
 #[cfg(feature = "dump")]
 fn get_task_dump_region(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
     response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let (index, rindex): (u32, u32) =
         deserialize_message(&tasks[caller], message)?;
-    if index as usize >= tasks.len() {
+    let index = TaskIndex(index as usize);
+    let Some(task) = tasks.get(index) else {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
         )));
-    }
+    };
 
     let rval = if rindex == 0 {
         Some(abi::TaskDumpRegion {
-            base: &tasks[index as usize] as *const _ as u32,
+            base: task as *const _ as u32,
             size: size_of::<Task>() as u32,
         })
     } else {
-        tasks[index as usize]
-            .region_table()
+        task.region_table()
             .iter()
             .filter(|r| r.dumpable())
             .nth(rindex as usize - 1)
@@ -272,15 +274,14 @@ fn get_task_dump_region(
 
 #[cfg(feature = "dump")]
 fn read_task_dump_region(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
     mut response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     use crate::umem::safe_copy_dma;
-    use crate::util::index2_distinct;
 
-    if caller != 0 {
+    if caller != TaskIndex::SUPERVISOR {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::NotSupervisor,
         )));
@@ -288,15 +289,15 @@ fn read_task_dump_region(
 
     let (index, region): (u32, abi::TaskDumpRegion) =
         deserialize_message(&tasks[caller], message)?;
-    // It's far more convenient to deal with index as a usize from here on.
-    let index = index as usize;
+    // It's far more convenient to deal with index as a TaskIndex from here on.
+    let index = TaskIndex(index as usize);
 
     //
     // In addition to assuring that the task index isn't out of range, we do
     // not allow the supervisor to dump itself. This ensures that index !=
     // caller, which makes reasoning about aliasing below significantly easier.
     //
-    if index == caller || index >= tasks.len() {
+    if index == caller || index.0 >= tasks.len() {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,
         )));
@@ -305,7 +306,7 @@ fn read_task_dump_region(
     // Get &mut references to the two tasks we're interacting with, which are
     // now ensured to be distinct, so we can treat them as separate entities for
     // borrowing purposes.
-    let (caller_task, target_task) = index2_distinct(tasks, caller, index);
+    let (caller_task, target_task) = tasks.index2_distinct(caller, index);
 
     // Convert the region from (caller-controlled) arbitrary numbers into a
     // USlice. This centralizes the check for base+size overflowing, eliminating
@@ -438,11 +439,11 @@ fn read_task_dump_region(
 }
 
 fn software_irq(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
 ) -> Result<NextTask, UserError> {
-    if caller != 0 {
+    if caller != TaskIndex::SUPERVISOR {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::NotSupervisor,
         )));
@@ -478,8 +479,8 @@ fn software_irq(
 }
 
 fn find_faulted_task(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
     response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
@@ -492,7 +493,7 @@ fn find_faulted_task(
             UsageError::TaskOutOfRange,
         )));
     }
-    let i = tasks[index..]
+    let i = tasks[TaskIndex(index)..]
         .iter()
         .position(|task| matches!(task.state(), TaskState::Faulted { .. }))
         .map(|i| i + index)
@@ -507,13 +508,13 @@ fn find_faulted_task(
 }
 
 fn read_panic_message(
-    tasks: &mut [Task],
-    caller: usize,
+    tasks: &mut TaskTable,
+    caller: TaskIndex,
     message: USlice<u8>,
     response: USlice<u8>,
 ) -> Result<NextTask, UserError> {
     let index: u32 = deserialize_message(&tasks[caller], message)?;
-    let index = index as usize;
+    let index = TaskIndex(index as usize);
     let Some(task) = tasks.get(index) else {
         return Err(UserError::Unrecoverable(FaultInfo::SyscallUsage(
             UsageError::TaskOutOfRange,

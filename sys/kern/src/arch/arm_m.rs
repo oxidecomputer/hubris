@@ -84,7 +84,7 @@ use crate::time::Timestamp;
 use crate::umem::USlice;
 #[cfg(any(armv7m, armv8m))]
 use abi::{Addr, FaultSource};
-use abi::{FaultInfo, InterruptNum, UsageError};
+use abi::{FaultInfo, InterruptNum, TaskIndex, UsageError};
 #[cfg(armv8m)]
 use armv8_m_mpu::{disable_mpu, enable_mpu};
 use unwrap_lite::UnwrapLite;
@@ -1361,7 +1361,7 @@ unsafe extern "C" fn pendsv_entry() {
     // trusting the rest of this module to maintain correctly.
     let current = unsafe {
         let current = &*current;
-        usize::from(current.descriptor().index)
+        TaskIndex::from(current.descriptor().index)
     };
 
     with_task_table(|tasks| {
@@ -1424,7 +1424,7 @@ pub unsafe extern "C" fn DefaultHandler() {
                 // Now, post the notification and return the
                 // scheduling hint.
                 let n = task::NotificationSet(owner.notification);
-                tasks[owner.task as usize].post(n)
+                tasks[TaskIndex::from(owner.task)].post(n)
             });
             if switch {
                 pend_context_switch_from_isr()
@@ -1634,7 +1634,7 @@ unsafe extern "C" fn handle_fault(task: *mut task::Task) {
         let t = unsafe { &(*task) };
         (
             t.save().exc_return & 0b1000 != 0,
-            usize::from(t.descriptor().index),
+            TaskIndex::from(t.descriptor().index),
         )
     };
 
@@ -1757,7 +1757,7 @@ unsafe extern "C" fn handle_fault(
         (
             t.save().exc_return,
             t.save().psp,
-            usize::from(t.descriptor().index),
+            TaskIndex::from(t.descriptor().index),
         )
     };
     let from_thread_mode = exc_return & 0b1000 != 0;

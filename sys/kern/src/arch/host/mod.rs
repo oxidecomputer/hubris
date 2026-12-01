@@ -30,7 +30,7 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use abi::{InterruptNum, IrqStatus, Sysnum, TaskId, UsageError};
+use abi::{InterruptNum, IrqStatus, Sysnum, TaskId, TaskIndex, UsageError};
 
 use crate::arch::Arch;
 use crate::atomic::AtomicExt;
@@ -76,8 +76,8 @@ use host_task::{Call, PROCESSES, SavedState, spawn_task};
 use trace::{describe_syscall, syscall_name, tracing};
 
 /// Get the name of the task based on its index.
-fn task_name_from_idx(index: usize) -> &'static str {
-    match HOST_TASKS.get(index) {
+fn task_name_from_idx(index: TaskIndex) -> &'static str {
+    match HOST_TASKS.get(index.0) {
         Some(task) => task.name,
         None if index == TaskId::KERNEL.index() => "kernel",
         None => "?",
@@ -104,7 +104,7 @@ static PENDING_IRQS: Mutex<Vec<InterruptNum>> = Mutex::new(Vec::new());
 /// Interrupts a task has enabled, so `irq_status` can report them.
 static ENABLED_IRQS: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
 
-fn current_task_index() -> (*mut Task, usize) {
+fn current_task_index() -> (*mut Task, TaskIndex) {
     let current = CURRENT_TASK_PTR.load(Ordering::Relaxed);
     if current.is_null() {
         panic!("no current task");
@@ -113,7 +113,7 @@ fn current_task_index() -> (*mut Task, usize) {
     // `set_current_task`), and this is only called between kernel entries,
     // when no other reference into the table is live.
     let index = usize::from(unsafe { &*current }.descriptor().index);
-    (current, index)
+    (current, TaskIndex(index))
 }
 
 /// One trip through the scheduler: resume the current task, wait for its
@@ -127,7 +127,7 @@ fn step() {
     }
 
     let (current, index) = current_task_index();
-    let is_idle = HOST_TASKS.get(index).is_some_and(|t| t.idle);
+    let is_idle = HOST_TASKS.get(index.0).is_some_and(|t| t.idle);
 
     if !is_idle {
         // Not idle, do a real task step.
@@ -170,7 +170,7 @@ fn step() {
 }
 
 /// Process a single yield-to-task step.
-fn task_step(current: *mut Task, index: usize) {
+fn task_step(current: *mut Task, index: TaskIndex) {
     let width = MAX_TASK_NAME_WIDTH;
 
     // If this isn't an idle task, and the kernel has decided to schedule this
@@ -181,7 +181,7 @@ fn task_step(current: *mut Task, index: usize) {
     let res = {
         // Get the process handle we are about to interact with
         let mut procs = PROCESSES.lock().unwrap();
-        let Some(proc) = procs.get_mut(index).and_then(Option::as_mut) else {
+        let Some(proc) = procs.get_mut(index.0).and_then(Option::as_mut) else {
             panic!("task {index} has no process to resume")
         };
 
@@ -196,7 +196,7 @@ fn task_step(current: *mut Task, index: usize) {
             trace_task!(
                 &[index],
                 "task {:>width$}: resumed from {} with {:02X?}",
-                HOST_TASKS[index].name,
+                HOST_TASKS[index.0].name,
                 syscall_name(call.syscall_nr),
                 call.rets
             );
@@ -215,12 +215,12 @@ fn task_step(current: *mut Task, index: usize) {
             // check for this. We can probably make this less awkward.
             if tracing() {
                 let (what, peer) = describe_syscall(&call);
-                let participants: Vec<usize> =
+                let participants: Vec<TaskIndex> =
                     [Some(index), peer].into_iter().flatten().collect();
                 trace_task!(
                     &participants,
                     "task {:>width$}: {what}",
-                    HOST_TASKS[index].name
+                    HOST_TASKS[index.0].name
                 );
             }
 
@@ -243,7 +243,7 @@ fn task_step(current: *mut Task, index: usize) {
                 if args.notification_mask == 0
                     && args.specific_sender == Some(TaskId::KERNEL)
                 {
-                    let name = HOST_TASKS[index].name;
+                    let name = HOST_TASKS[index.0].name;
                     if options().ignore_halted_tasks {
                         event!(
                             "task {name:>width$}: dead, waiting on the kernel \
@@ -266,7 +266,7 @@ fn task_step(current: *mut Task, index: usize) {
         Err(fault) => {
             event!(
                 "task {:>width$}: process ended, {fault:?}",
-                HOST_TASKS[index].name
+                HOST_TASKS[index.0].name
             );
 
             // Oh no, the interaction went poorly. Let's tell the kernel that
@@ -332,7 +332,7 @@ fn deliver_pending_irqs() -> bool {
             // As on hardware, an interrupt is masked once delivered until the
             // task re-enables it.
             Host::disable_irq(irq.0, false).ok();
-            woke |= tasks[owner.task as usize]
+            woke |= tasks[TaskIndex::from(owner.task)]
                 .post(NotificationSet(owner.notification));
         }
         if woke {

@@ -530,7 +530,7 @@ fn generate_statics(generated: &Generated) -> Result<()> {
         file,
         "{}",
         quote::quote! {
-            const HUBRIS_TASK_COUNT: usize = #task_count;
+            pub const HUBRIS_TASK_COUNT: usize = #task_count;
             #[unsafe(no_mangle)]
             pub static HUBRIS_IMAGE_ID: u64 = #image_id;
 

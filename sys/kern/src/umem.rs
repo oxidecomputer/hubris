@@ -9,9 +9,8 @@ use core::ops::Range;
 use zerocopy::{FromBytes, Immutable, KnownLayout};
 
 use crate::err::InteractFault;
-use crate::task::Task;
-use crate::util::index2_distinct;
-use abi::{Addr, FaultInfo, FaultSource, UsageError};
+use crate::task::TaskTable;
+use abi::{Addr, FaultInfo, FaultSource, TaskIndex, UsageError};
 
 /// A (user, untrusted, unprivileged) slice.
 ///
@@ -344,10 +343,10 @@ impl<T> kerncore::UserSlice for USlice<T> {
 /// any combination of `DEVICE` and `DMA`, as a side effect of its use of `Task`
 /// API to validate the memory regions.
 pub fn safe_copy(
-    tasks: &mut [Task],
-    from_index: usize,
+    tasks: &mut TaskTable,
+    from_index: TaskIndex,
     mut from_slice: USlice<u8>,
-    to_index: usize,
+    to_index: TaskIndex,
     mut to_slice: USlice<u8>,
 ) -> Result<usize, InteractFault> {
     let copy_len = USlice::shorten_to_match(&mut from_slice, &mut to_slice);
@@ -358,7 +357,7 @@ pub fn safe_copy(
         return Ok(0);
     }
 
-    let (from, to) = index2_distinct(tasks, from_index, to_index);
+    let (from, to) = tasks.index2_distinct(from_index, to_index);
 
     let src = from.try_read(&from_slice);
     // We're going to blame any aliasing on the recipient, who shouldn't have
@@ -395,15 +394,15 @@ pub fn safe_copy(
 /// of this writing, but since we currently don't need it, I've left it
 /// prevented here.
 pub fn safe_copy_dma(
-    tasks: &mut [Task],
-    from_index: usize,
+    tasks: &mut TaskTable,
+    from_index: TaskIndex,
     from_slice: USlice<u8>,
-    to_index: usize,
+    to_index: TaskIndex,
     mut to_slice: USlice<u8>,
 ) -> Result<usize, InteractFault> {
     let copy_len = from_slice.len().min(to_slice.len());
 
-    let (from, to) = index2_distinct(tasks, from_index, to_index);
+    let (from, to) = tasks.index2_distinct(from_index, to_index);
 
     let src = from.try_read_dma(&from_slice);
     // We're going to blame any aliasing on the recipient, who shouldn't have

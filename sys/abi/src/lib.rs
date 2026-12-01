@@ -29,6 +29,47 @@ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct TaskId(pub u16);
 
+/// Names a particular task by index
+///
+/// This is the lowest [`TaskId::INDEX_BITS`] bits of a [`TaskId`]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
+#[repr(transparent)]
+pub struct TaskIndex(pub usize);
+
+impl TaskIndex {
+    /// Task index for the supervisor task (which is always index 0)
+    pub const SUPERVISOR: TaskIndex = TaskIndex(0);
+}
+
+// Tasks are printed as a plain index value
+impl core::fmt::Display for TaskIndex {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
+impl From<u32> for TaskIndex {
+    #[inline]
+    fn from(value: u32) -> Self {
+        // We never run on systems where `usize` is smaller than `u32`
+        Self(value as usize)
+    }
+}
+
+impl From<u16> for TaskIndex {
+    #[inline]
+    fn from(value: u16) -> Self {
+        Self(usize::from(value))
+    }
+}
+
+impl From<usize> for TaskIndex {
+    #[inline]
+    fn from(value: usize) -> Self {
+        Self(value)
+    }
+}
+
 impl TaskId {
     /// The all-ones `TaskId` is reserved to represent the "virtual kernel
     /// task."
@@ -46,18 +87,18 @@ impl TaskId {
 
     /// Fabricates a `TaskId` for a known index and generation number.
     pub const fn for_index_and_gen(
-        index: usize,
+        index: TaskIndex,
         generation: Generation,
     ) -> Self {
         TaskId(
-            (index as u16 & Self::INDEX_MASK)
+            (index.0 as u16 & Self::INDEX_MASK)
                 | (generation.0 as u16) << Self::INDEX_BITS,
         )
     }
 
     /// Extracts the index part of this ID.
-    pub fn index(&self) -> usize {
-        usize::from(self.0 & Self::INDEX_MASK)
+    pub fn index(&self) -> TaskIndex {
+        TaskIndex(usize::from(self.0 & Self::INDEX_MASK))
     }
 
     /// Extracts the generation part of this ID.
