@@ -104,7 +104,7 @@ static PENDING_IRQS: Mutex<Vec<InterruptNum>> = Mutex::new(Vec::new());
 /// Interrupts a task has enabled, so `irq_status` can report them.
 static ENABLED_IRQS: Mutex<BTreeSet<u32>> = Mutex::new(BTreeSet::new());
 
-fn current_task_index() -> (*mut Task, usize) {
+fn current_task_index() -> (*mut Task, TaskIndex) {
     let current = CURRENT_TASK_PTR.load(Ordering::Relaxed);
     if current.is_null() {
         panic!("no current task");
@@ -113,7 +113,7 @@ fn current_task_index() -> (*mut Task, usize) {
     // `set_current_task`), and this is only called between kernel entries,
     // when no other reference into the table is live.
     let index = usize::from(unsafe { &*current }.descriptor().index);
-    (current, index)
+    (current, TaskIndex(index))
 }
 
 /// One trip through the scheduler: resume the current task, wait for its
@@ -127,11 +127,11 @@ fn step() {
     }
 
     let (current, index) = current_task_index();
-    let is_idle = HOST_TASKS.get(index).is_some_and(|t| t.idle);
+    let is_idle = HOST_TASKS.get(index.0).is_some_and(|t| t.idle);
 
     if !is_idle {
         // Not idle, do a real task step.
-        task_step(current, TaskIndex(index));
+        task_step(current, index);
     } else {
         let next_deadline = with_task_table(|tasks| {
             tasks.iter().filter_map(|t| t.timer().0).min()
@@ -274,8 +274,8 @@ fn task_step(current: *mut Task, index: TaskIndex) {
             // next reasonable task.
 
             with_task_table(|tasks| {
-                let _ = task::force_fault(tasks, index.0, fault);
-                let next = task::select(index.0, tasks);
+                let _ = task::force_fault(tasks, index, fault);
+                let next = task::select(index, tasks);
                 // Safety: `next` is in the task table.
                 unsafe { next.switch_to() }
             });
@@ -332,7 +332,7 @@ fn deliver_pending_irqs() -> bool {
             // As on hardware, an interrupt is masked once delivered until the
             // task re-enables it.
             Host::disable_irq(irq.0, false).ok();
-            woke |= tasks[owner.task as usize]
+            woke |= tasks[TaskIndex::from(owner.task)]
                 .post(NotificationSet(owner.notification));
         }
         if woke {

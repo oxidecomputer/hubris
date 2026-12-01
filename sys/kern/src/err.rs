@@ -8,9 +8,9 @@
 //! time handling and recording errors, and we ought to be able to separate that
 //! concern using `Result`.
 
-use abi::{FaultInfo, UsageError};
+use abi::{FaultInfo, TaskIndex, UsageError};
 
-use crate::task::{self, NextTask, Task};
+use crate::task::{self, NextTask, TaskTable};
 
 /// An error committed by user code when interacting with a syscall.
 ///
@@ -81,8 +81,8 @@ impl InteractFault {
     /// perspective, to store the src fault and then deal with dst.
     pub fn apply_to_src(
         self,
-        tasks: &mut [Task],
-        src: usize,
+        tasks: &mut TaskTable,
+        src: TaskIndex,
     ) -> Result<task::NextTask, FaultInfo> {
         let nt = if let Some(f) = self.src {
             task::force_fault(tasks, src, f)
@@ -103,8 +103,8 @@ impl InteractFault {
     /// perspective, to store the dst fault and then deal with dst.
     pub fn apply_to_dst(
         self,
-        tasks: &mut [Task],
-        dst: usize,
+        tasks: &mut TaskTable,
+        dst: TaskIndex,
     ) -> Result<task::NextTask, FaultInfo> {
         let nt = if let Some(f) = self.dst {
             task::force_fault(tasks, dst, f)

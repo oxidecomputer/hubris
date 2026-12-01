@@ -36,6 +36,11 @@ pub struct TaskId(pub u16);
 #[repr(transparent)]
 pub struct TaskIndex(pub usize);
 
+impl TaskIndex {
+    /// Task index for the supervisor task (which is always index 0)
+    pub const SUPERVISOR: TaskIndex = TaskIndex(0);
+}
+
 // Tasks are printed as a plain index value
 impl core::fmt::Display for TaskIndex {
     fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
