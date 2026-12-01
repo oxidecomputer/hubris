@@ -981,6 +981,7 @@ pub fn try_current_id(tasks: &TaskTable, index: TaskIndex) -> Option<TaskId> {
 #[repr(transparent)]
 pub struct TaskTable([Task; crate::startup::HUBRIS_TASK_COUNT]);
 
+#[allow(clippy::len_without_is_empty)]
 impl TaskTable {
     #[inline(always)]
     pub fn len(&self) -> usize {
