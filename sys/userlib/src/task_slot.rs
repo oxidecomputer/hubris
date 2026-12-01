@@ -23,7 +23,7 @@ impl TaskSlot {
         let task_index = self.get_task_index();
 
         let prototype =
-            TaskId::for_index_and_gen(task_index.into(), Generation::default());
+            TaskId::for_index_and_gen(task_index, Generation::default());
         crate::sys_refresh_task_id(prototype)
     }
 
