@@ -781,7 +781,7 @@ fn refresh_task_id(
     caller: usize,
 ) -> Result<NextTask, UserError> {
     let peer = tasks[caller].save().as_refresh_task_id_args().task_id;
-    let peer = peer.index(); // discard original generation
+    let peer = peer.index().0; // discard original generation
 
     if peer < tasks.len() {
         let tid = task::current_id(tasks, peer);

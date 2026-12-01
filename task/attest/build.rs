@@ -68,23 +68,22 @@ pub const ALIAS_DATA: DataRegion = DataRegion {{
     )?;
 
     // Get list of those tasks allowed to reset the attestation log
-    if let Ok(task_config) = build_util::task_config::<TaskConfig>() {
-        writeln!(
-            out,
-            "pub const PERMIT_LOG_RESET: [u16; {}] = [",
-            task_config.permit_log_reset.len()
-        )?;
-        let tasks = build_util::task_ids();
-        for task_name in task_config.permit_log_reset {
-            let id = tasks.get(task_name.as_str()).with_context(|| {
-                format!("attest: allow_reset_task '{task_name}' is not present")
-            })?;
-            writeln!(out, "{id}, // Allow {task_name}")?;
-        }
-        writeln!(out, "];")?;
-    } else {
-        writeln!(out, "pub const PERMIT_LOG_RESET: [u16; 0] = [];")?;
+    let permit_log_reset = build_util::task_config::<TaskConfig>()
+        .map(|t| t.permit_log_reset)
+        .unwrap_or_default();
+    writeln!(
+        out,
+        "pub const PERMIT_LOG_RESET: [userlib::TaskIndex; {}] = [",
+        permit_log_reset.len()
+    )?;
+    let tasks = build_util::task_ids();
+    for task_name in permit_log_reset {
+        let id = tasks.get(task_name.as_str()).with_context(|| {
+            format!("attest: allow_reset_task '{task_name}' is not present")
+        })?;
+        writeln!(out, "userlib::TaskIndex({id}), // Allow {task_name}")?;
     }
+    writeln!(out, "];")?;
 
     Ok(())
 }

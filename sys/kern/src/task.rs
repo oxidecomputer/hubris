@@ -8,7 +8,7 @@ use core::ops::Range;
 
 use abi::{
     Addr, FaultInfo, FaultSource, Generation, ReplyFaultReason, SchedState,
-    TaskId, TaskState, ULease, UsageError,
+    TaskId, TaskIndex, TaskState, ULease, UsageError,
 };
 use zerocopy::{FromBytes, Immutable, KnownLayout};
 
@@ -842,12 +842,12 @@ pub fn check_task_id_against_table(
     table: &[Task],
     id: TaskId,
 ) -> Result<usize, UserError> {
-    if id.index() >= table.len() {
-        return Err(FaultInfo::SyscallUsage(UsageError::TaskOutOfRange).into());
-    }
-
+    let index = id.index().0;
     // Check for dead task ID.
-    let table_generation = table[id.index()].generation();
+    let Some(table_generation) = table.get(index).map(|t| t.generation())
+    else {
+        return Err(FaultInfo::SyscallUsage(UsageError::TaskOutOfRange).into());
+    };
 
     if table_generation != id.generation() {
         let code = abi::dead_response_code(table_generation);
@@ -855,7 +855,7 @@ pub fn check_task_id_against_table(
         return Err(UserError::Recoverable(code, NextTask::Same));
     }
 
-    Ok(id.index())
+    Ok(index)
 }
 
 /// Selects a new task to run after `previous`. Tries to be fair, kind of.
@@ -960,5 +960,5 @@ pub fn force_fault(
 /// Produces a current `TaskId` (i.e. one with the correct generation) for
 /// `tasks[index]`.
 pub fn current_id(tasks: &[Task], index: usize) -> TaskId {
-    TaskId::for_index_and_gen(index, tasks[index].generation())
+    TaskId::for_index_and_gen(TaskIndex(index), tasks[index].generation())
 }

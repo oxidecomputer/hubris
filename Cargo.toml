@@ -152,7 +152,7 @@ gimlet-inspector-protocol = { git = "https://github.com/oxidecomputer/gimlet-ins
 hif = { git = "https://github.com/oxidecomputer/hif", default-features = false, rev = "0e9a9d0774afe3c4eca5cb147fb64ad05d0bfcd8" }
 humpty = { git = "https://github.com/oxidecomputer/humpty", default-features = false, rev = "d9ffbaacbc20c0061a073163ab11a8601317613c" }
 hubtools = { git = "https://github.com/oxidecomputer/hubtools", default-features = false, rev = "d1f846091f8caae180329904555e09fd857b9604" }
-idol = { git = "https://github.com/oxidecomputer/idolatry.git", default-features = false, rev = "1ea0bb50d93156de976b2415e5cc6177181ff9d8" }
+idol = { git = "https://github.com/oxidecomputer/idolatry.git", default-features = false, rev = "4304e8010cb0d288842cdf97f76913609812d4ea" }
 idol-runtime = { git = "https://github.com/oxidecomputer/idolatry.git", default-features = false, rev = "1ea0bb50d93156de976b2415e5cc6177181ff9d8" }
 lpc55_sign = { git = "https://github.com/oxidecomputer/lpc55_support", default-features = false, rev = "fc64732faf5511850b35f1734d572b9953d73374" }
 measurement-token = { git = "https://github.com/oxidecomputer/lpc55_support", default-features = false, rev = "fc64732faf5511850b35f1734d572b9953d73374" }

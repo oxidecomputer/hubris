@@ -29,6 +29,12 @@ use zerocopy::{FromBytes, Immutable, IntoBytes, KnownLayout};
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
 pub struct TaskId(pub u16);
 
+/// Names a particular task by index
+///
+/// This is the lowest [`TaskId::INDEX_BITS`] bits of a [`TaskId`]
+#[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+pub struct TaskIndex(pub usize);
+
 impl TaskId {
     /// The all-ones `TaskId` is reserved to represent the "virtual kernel
     /// task."
@@ -46,18 +52,18 @@ impl TaskId {
 
     /// Fabricates a `TaskId` for a known index and generation number.
     pub const fn for_index_and_gen(
-        index: usize,
+        index: TaskIndex,
         generation: Generation,
     ) -> Self {
         TaskId(
-            (index as u16 & Self::INDEX_MASK)
+            (index.0 as u16 & Self::INDEX_MASK)
                 | (generation.0 as u16) << Self::INDEX_BITS,
         )
     }
 
     /// Extracts the index part of this ID.
-    pub fn index(&self) -> usize {
-        usize::from(self.0 & Self::INDEX_MASK)
+    pub fn index(&self) -> TaskIndex {
+        TaskIndex(usize::from(self.0 & Self::INDEX_MASK))
     }
 
     /// Extracts the generation part of this ID.

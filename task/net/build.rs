@@ -101,7 +101,9 @@ fn generate_owner_info(config: &NetConfig) -> Result<TokenStream> {
             Ok(quote::quote! {
                 (
                     userlib::TaskId::for_index_and_gen(
-                        hubris_num_tasks::Task::#task as usize,
+                        userlib::TaskIndex(
+                            hubris_num_tasks::Task::#task as usize
+                        ),
                         userlib::Generation::ZERO,
                     ),
                     crate::notifications::#task::#note,

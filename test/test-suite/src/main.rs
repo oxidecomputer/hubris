@@ -27,8 +27,8 @@ use ringbuf::{ringbuf, ringbuf_entry};
 use test_api::{AssistOp, RunnerOp, SuiteOp};
 use userlib::{
     Addr, FaultInfo, FaultSource, Generation, IrqStatus, LeaseAttributes,
-    ReplyFaultReason, SchedState, TaskId, TaskState, UsageError, hl, kipc,
-    task_slot,
+    ReplyFaultReason, SchedState, TaskId, TaskIndex, TaskState, UsageError, hl,
+    kipc, task_slot,
 };
 use zerocopy::IntoBytes;
 
@@ -228,7 +228,8 @@ fn test_recv_reply_fault() {
 
     // Ask the kernel to report the assistant's state.
     let status = kipc::read_task_status(ASSIST.get_task_index().into());
-    let this_task = TaskId::for_index_and_gen(1, Generation::default());
+    let this_task =
+        TaskId::for_index_and_gen(TaskIndex(1), Generation::default());
     let this_task = userlib::sys_refresh_task_id(this_task);
 
     match status {

@@ -109,8 +109,8 @@ use task_jefe_api::Jefe;
 use task_packrat_api::{EreportReadError, EreportWriteError, OxideIdentity};
 use userlib::{
     Addr, FaultInfo, FaultSource, Generation, NotificationBits,
-    ReadPanicMessageError, RecvMessage, ReplyFaultReason, TaskId, TaskState,
-    UsageError, kipc, sys_get_timer, task_slot,
+    ReadPanicMessageError, RecvMessage, ReplyFaultReason, TaskId, TaskIndex,
+    TaskState, UsageError, kipc, sys_get_timer, task_slot,
 };
 use zerocopy::IntoBytes;
 
@@ -425,7 +425,7 @@ impl Ereports for EreportStore {
 
             let tid = TaskId(r.tid);
             let task_name = hubris_task_names::TASK_NAMES
-                .get(tid.index())
+                .get(tid.index().0)
                 .copied()
                 .unwrap_or_else(|| {
                     // This represents an internal error, where we've recorded
@@ -784,9 +784,9 @@ impl EreportStore {
             // likelier to be read by a human being and making them
             // interpretable without direct access to the Hubris archive is
             // useful.
-            match hubris_task_names::TASK_NAMES.get(idx) {
+            match hubris_task_names::TASK_NAMES.get(idx.0) {
                 Some(name) => encoder.str(name)?,
-                None => encoder.encode(idx)?,
+                None => encoder.encode(idx.0)?,
             };
             encoder.str("gen")?.u8(task.generation().into())?;
             encoder.end()?;
@@ -810,8 +810,10 @@ impl EreportStore {
         // restarted. If it has been restarted, we will record the ereport with
         // the current generation minus 1, since that was the generation at
         // which the fault occurred.
-        let taskid =
-            TaskId::for_index_and_gen(task_index as usize, Generation::ZERO);
+        let taskid = TaskId::for_index_and_gen(
+            TaskIndex(task_index as usize),
+            Generation::ZERO,
+        );
         let mut taskid = userlib::sys_refresh_task_id(taskid);
 
         let cursor = encode::write::Cursor::new(buf);
@@ -987,7 +989,7 @@ impl EreportStore {
             // generation that faulted, rather than the current one.
             let generation = u8::from(taskid.generation()).wrapping_sub(1);
             taskid = TaskId::for_index_and_gen(
-                task_index as usize,
+                TaskIndex(task_index as usize),
                 Generation::from(generation),
             );
         }

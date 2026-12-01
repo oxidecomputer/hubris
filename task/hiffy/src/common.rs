@@ -6,7 +6,7 @@ use hif::{Failure, Fault};
 use hubris_num_tasks::NUM_TASKS;
 #[allow(unused_imports)]
 use userlib::task_slot;
-use userlib::{Generation, TaskId, sys_refresh_task_id, sys_send};
+use userlib::{Generation, TaskId, TaskIndex, sys_refresh_task_id, sys_send};
 
 /// We allow dead code on this because the functions below are optional.
 ///
@@ -101,8 +101,10 @@ pub(crate) fn send(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype =
-                TaskId::for_index_and_gen(task as usize, Generation::default());
+            let prototype = TaskId::for_index_and_gen(
+                TaskIndex(task as usize),
+                Generation::default(),
+            );
 
             sys_refresh_task_id(prototype)
         }
@@ -226,8 +228,10 @@ pub(crate) fn send_lease_read(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype =
-                TaskId::for_index_and_gen(task as usize, Generation::default());
+            let prototype = TaskId::for_index_and_gen(
+                TaskIndex(task as usize),
+                Generation::default(),
+            );
 
             sys_refresh_task_id(prototype)
         }
@@ -353,8 +357,10 @@ pub(crate) fn send_lease_write(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype =
-                TaskId::for_index_and_gen(task as usize, Generation::default());
+            let prototype = TaskId::for_index_and_gen(
+                TaskIndex(task as usize),
+                Generation::default(),
+            );
 
             sys_refresh_task_id(prototype)
         }
@@ -505,8 +511,10 @@ pub(crate) fn send_lease_read_write(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype =
-                TaskId::for_index_and_gen(task as usize, Generation::default());
+            let prototype = TaskId::for_index_and_gen(
+                TaskIndex(task as usize),
+                Generation::default(),
+            );
 
             sys_refresh_task_id(prototype)
         }
@@ -586,8 +594,10 @@ fn spi_args(stack: &[Option<u32>]) -> Result<(TaskId, u8, usize), Failure> {
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype =
-                TaskId::for_index_and_gen(task as usize, Generation::default());
+            let prototype = TaskId::for_index_and_gen(
+                TaskIndex(task as usize),
+                Generation::default(),
+            );
 
             sys_refresh_task_id(prototype)
         }

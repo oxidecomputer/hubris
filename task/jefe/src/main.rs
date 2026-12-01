@@ -39,7 +39,7 @@ use humpty::DumpArea;
 use idol_runtime::RequestError;
 use static_cell::ClaimOnceCell;
 use task_jefe_api::{DumpAgentError, ResetReason};
-use userlib::{Generation, TaskId, kipc};
+use userlib::{Generation, TaskId, TaskIndex, kipc};
 
 #[derive(Copy, Clone, Debug, Eq, PartialEq)]
 pub enum Disposition {
@@ -434,7 +434,7 @@ impl idol_runtime::NotificationHandler for ServerImpl {
                         if *restart_at <= now {
                             // This deadline has elapsed, go ahead and stand it
                             // back up.
-                            kipc::reinit_task(index, true);
+                            kipc::reinit_task(TaskIndex(index), true);
                             status.state =
                                 TaskState::Running { started_at: now };
                         } else {
@@ -529,7 +529,7 @@ impl idol_runtime::NotificationHandler for ServerImpl {
                         self.any_tasks_in_timeout = true;
                     } else {
                         // Stand it back up immediately
-                        kipc::reinit_task(fault_index, true);
+                        kipc::reinit_task(TaskIndex(fault_index), true);
                         status.state = TaskState::Running { started_at: now };
                     }
                 } else {
@@ -548,7 +548,10 @@ impl idol_runtime::NotificationHandler for ServerImpl {
 
 fn notify_tasks(mailing_list: &[(hubris_num_tasks::Task, u32)]) {
     for &(task, mask) in mailing_list {
-        let taskid = TaskId::for_index_and_gen(task as usize, Generation::ZERO);
+        let taskid = TaskId::for_index_and_gen(
+            TaskIndex(task as usize),
+            Generation::ZERO,
+        );
         let taskid = userlib::sys_refresh_task_id(taskid);
         userlib::sys_post(taskid, mask);
     }

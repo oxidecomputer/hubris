@@ -17,7 +17,7 @@
 use core::num::NonZeroUsize;
 use core::str::Utf8Chunks;
 
-use abi::{Kipcnum, ReadPanicMessageError, TaskId};
+use abi::{Kipcnum, ReadPanicMessageError, TaskId, TaskIndex};
 use zerocopy::IntoBytes;
 
 use crate::{PANIC_MESSAGE_MAX_LEN, UnwrapLite, sys_send};
@@ -125,9 +125,9 @@ pub fn read_task_dump_region(
     len
 }
 
-pub fn reinit_task(task: usize, start: bool) {
+pub fn reinit_task(task: TaskIndex, start: bool) {
     // Coerce `task` to a known size (Rust doesn't assume that usize == u32)
-    let msg = (task as u32, start);
+    let msg = (task.0 as u32, start);
     let mut buf = [0; core::mem::size_of::<(u32, bool)>()];
     ssmarshal::serialize(&mut buf, &msg).unwrap_lite();
     let (_rc, _len) = sys_send(
@@ -139,9 +139,9 @@ pub fn reinit_task(task: usize, start: bool) {
     );
 }
 
-pub fn fault_task(task: usize) {
+pub fn fault_task(task: TaskIndex) {
     // Coerce `task` to a known size (Rust doesn't assume that usize == u32)
-    let task = task as u32;
+    let task = task.0 as u32;
     let (_rc, _len) = sys_send(
         TaskId::KERNEL,
         Kipcnum::FaultTask as u16,

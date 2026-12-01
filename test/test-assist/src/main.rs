@@ -12,7 +12,8 @@ use core::arch::asm;
 use hubris_num_tasks::NUM_TASKS;
 use test_api::AssistOp;
 use userlib::{
-    Generation, Lease, TaskId, hl, kipc, sys_refresh_task_id, sys_send,
+    Generation, Lease, TaskId, TaskIndex, hl, kipc, sys_refresh_task_id,
+    sys_send,
 };
 use zerocopy::IntoBytes;
 
@@ -252,18 +253,18 @@ fn main() -> ! {
 
                     AssistOp::FaultTask => {
                         caller.reply(0);
-                        kipc::fault_task(*msg as usize);
+                        kipc::fault_task(TaskIndex(*msg as usize));
                     }
 
                     AssistOp::RestartTask => {
                         caller.reply(0);
-                        kipc::reinit_task(*msg as usize, true);
+                        kipc::reinit_task(TaskIndex(*msg as usize), true);
                     }
 
                     AssistOp::RefreshTaskIdOffByOne => {
                         caller.reply(0);
                         let _ = sys_refresh_task_id(TaskId::for_index_and_gen(
-                            NUM_TASKS,
+                            TaskIndex(NUM_TASKS),
                             Generation::default(),
                         ));
                         panic!("unexpectedly survived {:?}", op);
@@ -272,7 +273,7 @@ fn main() -> ! {
                     AssistOp::RefreshTaskIdOffByMany => {
                         caller.reply(0);
                         let _ = sys_refresh_task_id(TaskId::for_index_and_gen(
-                            usize::MAX,
+                            TaskIndex(usize::MAX),
                             Generation::default(),
                         ));
                         panic!("unexpectedly survived {:?}", op);

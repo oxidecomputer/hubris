@@ -2,10 +2,10 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-use abi::{Generation, TaskId};
+use abi::{Generation, TaskId, TaskIndex};
 
 /// TaskSlot index mapping.
-pub struct TaskSlot(u16);
+pub struct TaskSlot(TaskIndex);
 
 impl TaskSlot {
     /// Parse a slot index from the given string, e.g. "11".
@@ -27,7 +27,7 @@ impl TaskSlot {
         crate::sys_refresh_task_id(prototype)
     }
 
-    pub fn get_task_index(&self) -> u16 {
+    pub fn get_task_index(&self) -> TaskIndex {
         self.0
     }
 }
@@ -35,7 +35,7 @@ impl TaskSlot {
 /// const-fn version of `str::parse::<u16>().unwrap()`/`atoi`.
 ///
 /// Panics if parsing is not successful.
-const fn parse_index(text: &str) -> u16 {
+const fn parse_index(text: &str) -> TaskIndex {
     let bytes = text.as_bytes();
     if bytes.is_empty() {
         panic!("empty task slot index");
@@ -56,5 +56,5 @@ const fn parse_index(text: &str) -> u16 {
         };
         i += 1;
     }
-    value
+    TaskIndex(value as usize)
 }

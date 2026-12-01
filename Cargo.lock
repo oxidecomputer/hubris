@@ -3859,7 +3859,7 @@ dependencies = [
 [[package]]
 name = "idol"
 version = "0.6.0"
-source = "git+https://github.com/oxidecomputer/idolatry.git?rev=1ea0bb50d93156de976b2415e5cc6177181ff9d8#1ea0bb50d93156de976b2415e5cc6177181ff9d8"
+source = "git+https://github.com/oxidecomputer/idolatry.git?rev=4304e8010cb0d288842cdf97f76913609812d4ea#4304e8010cb0d288842cdf97f76913609812d4ea"
 dependencies = [
  "indexmap 1.9.1",
  "once_cell",
