@@ -32,7 +32,7 @@ pub struct TaskId(pub u16);
 /// Names a particular task by index
 ///
 /// This is the lowest [`TaskId::INDEX_BITS`] bits of a [`TaskId`]
-#[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[derive(Copy, Clone, Debug, Eq, PartialEq)]
 #[repr(transparent)]
 pub struct TaskIndex(pub usize);
 
