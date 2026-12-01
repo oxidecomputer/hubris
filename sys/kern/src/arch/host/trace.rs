@@ -11,7 +11,7 @@
 
 use crate::arch::host::config::{TraceFilter, options};
 use crate::arch::host::{Call, task_name_from_idx};
-use abi::{Sysnum, TaskId};
+use abi::{Sysnum, TaskId, TaskIndex};
 
 fn trace_filter() -> &'static TraceFilter {
     &options().trace
@@ -23,12 +23,12 @@ pub(crate) fn tracing() -> bool {
 
 /// Whether a syscall involving these tasks (the caller, and any peer) should
 /// be traced.
-pub(crate) fn traced(participants: &[usize]) -> bool {
+pub(crate) fn traced(participants: &[TaskIndex]) -> bool {
     match trace_filter() {
         TraceFilter::Off => false,
         TraceFilter::All => true,
         TraceFilter::Tasks(indices) => {
-            participants.iter().any(|i| indices.contains(i))
+            participants.iter().any(|i| indices.contains(&i.0))
         }
     }
 }
@@ -56,7 +56,7 @@ macro_rules! trace_task {
 
 /// Describes a syscall for the trace. Returns the text and the peer task, if
 /// any.
-pub(crate) fn describe_syscall(call: &Call) -> (String, Option<usize>) {
+pub(crate) fn describe_syscall(call: &Call) -> (String, Option<TaskIndex>) {
     let [a0, a1, a2, a3, ..] = call.args;
     let input = call.input().unwrap();
     let message: &[u8] = unsafe { input.assume_readable() };

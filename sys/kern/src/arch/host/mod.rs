@@ -30,7 +30,7 @@ use std::sync::atomic::{AtomicBool, AtomicPtr, AtomicU64, Ordering};
 use std::sync::{LazyLock, Mutex};
 use std::time::{Duration, Instant};
 
-use abi::{InterruptNum, IrqStatus, Sysnum, TaskId, UsageError};
+use abi::{InterruptNum, IrqStatus, Sysnum, TaskId, TaskIndex, UsageError};
 
 use crate::arch::Arch;
 use crate::atomic::AtomicExt;
@@ -76,8 +76,8 @@ use host_task::{Call, PROCESSES, SavedState, spawn_task};
 use trace::{describe_syscall, syscall_name, tracing};
 
 /// Get the name of the task based on its index.
-fn task_name_from_idx(index: usize) -> &'static str {
-    match HOST_TASKS.get(index) {
+fn task_name_from_idx(index: TaskIndex) -> &'static str {
+    match HOST_TASKS.get(index.0) {
         Some(task) => task.name,
         None if index == TaskId::KERNEL.index() => "kernel",
         None => "?",
@@ -131,7 +131,7 @@ fn step() {
 
     if !is_idle {
         // Not idle, do a real task step.
-        task_step(current, index);
+        task_step(current, TaskIndex(index));
     } else {
         let next_deadline = with_task_table(|tasks| {
             tasks.iter().filter_map(|t| t.timer().0).min()
@@ -170,7 +170,7 @@ fn step() {
 }
 
 /// Process a single yield-to-task step.
-fn task_step(current: *mut Task, index: usize) {
+fn task_step(current: *mut Task, index: TaskIndex) {
     let width = MAX_TASK_NAME_WIDTH;
 
     // If this isn't an idle task, and the kernel has decided to schedule this
@@ -181,7 +181,7 @@ fn task_step(current: *mut Task, index: usize) {
     let res = {
         // Get the process handle we are about to interact with
         let mut procs = PROCESSES.lock().unwrap();
-        let Some(proc) = procs.get_mut(index).and_then(Option::as_mut) else {
+        let Some(proc) = procs.get_mut(index.0).and_then(Option::as_mut) else {
             panic!("task {index} has no process to resume")
         };
 
@@ -196,7 +196,7 @@ fn task_step(current: *mut Task, index: usize) {
             trace_task!(
                 &[index],
                 "task {:>width$}: resumed from {} with {:02X?}",
-                HOST_TASKS[index].name,
+                HOST_TASKS[index.0].name,
                 syscall_name(call.syscall_nr),
                 call.rets
             );
@@ -215,12 +215,12 @@ fn task_step(current: *mut Task, index: usize) {
             // check for this. We can probably make this less awkward.
             if tracing() {
                 let (what, peer) = describe_syscall(&call);
-                let participants: Vec<usize> =
+                let participants: Vec<TaskIndex> =
                     [Some(index), peer].into_iter().flatten().collect();
                 trace_task!(
                     &participants,
                     "task {:>width$}: {what}",
-                    HOST_TASKS[index].name
+                    HOST_TASKS[index.0].name
                 );
             }
 
@@ -243,7 +243,7 @@ fn task_step(current: *mut Task, index: usize) {
                 if args.notification_mask == 0
                     && args.specific_sender == Some(TaskId::KERNEL)
                 {
-                    let name = HOST_TASKS[index].name;
+                    let name = HOST_TASKS[index.0].name;
                     if options().ignore_halted_tasks {
                         event!(
                             "task {name:>width$}: dead, waiting on the kernel \
@@ -266,7 +266,7 @@ fn task_step(current: *mut Task, index: usize) {
         Err(fault) => {
             event!(
                 "task {:>width$}: process ended, {fault:?}",
-                HOST_TASKS[index].name
+                HOST_TASKS[index.0].name
             );
 
             // Oh no, the interaction went poorly. Let's tell the kernel that
@@ -274,8 +274,8 @@ fn task_step(current: *mut Task, index: usize) {
             // next reasonable task.
 
             with_task_table(|tasks| {
-                let _ = task::force_fault(tasks, index, fault);
-                let next = task::select(index, tasks);
+                let _ = task::force_fault(tasks, index.0, fault);
+                let next = task::select(index.0, tasks);
                 // Safety: `next` is in the task table.
                 unsafe { next.switch_to() }
             });

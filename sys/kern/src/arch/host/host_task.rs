@@ -15,8 +15,8 @@ use crate::task::{
 };
 use crate::umem::USlice;
 use abi::{
-    Addr, FaultInfo, FaultSource, LeaseAttributes, Sysnum, TaskId, ULease,
-    UsageError,
+    Addr, FaultInfo, FaultSource, LeaseAttributes, Sysnum, TaskId, TaskIndex,
+    ULease, UsageError,
 };
 use hostcall::{IoError, Resume, Return, Syscall};
 use std::cell::UnsafeCell;
@@ -39,7 +39,7 @@ impl TaskProcess {
     /// received system call (or some kind of fatal error).
     pub(crate) fn resume(
         &mut self,
-        index: usize,
+        index: TaskIndex,
         finished: Option<Call>,
     ) -> Result<Call, FaultInfo> {
         let write_res = match finished {
@@ -227,7 +227,7 @@ pub(crate) fn shutdown_tasks() {
         // but if we drop it here, it will be closed, and the task will observe
         // this, causing unexpected errors when a running task tries to write a
         // syscall request.
-        live.push((index, child, from_task));
+        live.push((TaskIndex(index), child, from_task));
     }
 
     // Start the shutdown timer for all tasks.

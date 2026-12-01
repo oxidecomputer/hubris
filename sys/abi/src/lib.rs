@@ -36,6 +36,13 @@ pub struct TaskId(pub u16);
 #[repr(transparent)]
 pub struct TaskIndex(pub usize);
 
+// Tasks are printed as a plain index value
+impl core::fmt::Display for TaskIndex {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        self.0.fmt(f)
+    }
+}
+
 impl From<u32> for TaskIndex {
     #[inline]
     fn from(value: u32) -> Self {
