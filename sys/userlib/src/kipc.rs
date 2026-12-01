@@ -22,9 +22,9 @@ use zerocopy::IntoBytes;
 
 use crate::{PANIC_MESSAGE_MAX_LEN, UnwrapLite, sys_send};
 
-pub fn read_task_status(task: usize) -> abi::TaskState {
+pub fn read_task_status(task: TaskIndex) -> abi::TaskState {
     // Coerce `task` to a known size (Rust doesn't assume that usize == u32)
-    let task = task as u32;
+    let task = task.0 as u32;
     let mut response = [0; core::mem::size_of::<abi::TaskState>()];
     let (_rc, len) = sys_send(
         TaskId::KERNEL,
@@ -36,27 +36,28 @@ pub fn read_task_status(task: usize) -> abi::TaskState {
     ssmarshal::deserialize(&response[..len]).unwrap_lite().0
 }
 
-/// Scans forward from index `task` looking for a task in faulted state.
+/// Scans forward from index `start_index` looking for a task in faulted state.
 ///
-/// If no tasks at `task` or greater indices are faulted, this returns `None`.
+/// If no tasks at `start_index` or greater indices are faulted, this returns
+/// `None`.
 ///
 /// If a faulted task at index `i` is found, returns `Some(i)`.
 ///
-/// `task` may equal the number of tasks in the system (i.e. a one-past-the-end
-/// index). In that case, this returns `None` every time. Larger values will get
-/// you killed.
+/// `start_index` may equal the number of tasks in the system (i.e. a
+/// one-past-the-end index). In that case, this returns `None` every time.
+/// Larger values will get you killed.
 ///
 /// The return value is a `NonZeroUsize` because this can't ever return zero,
 /// since that would mean the supervisor (presumably the caller of this
 /// function!) is in faulted state.
-pub fn find_faulted_task(task: usize) -> Option<NonZeroUsize> {
-    // Coerce `task` to a known size (Rust doesn't assume that usize == u32)
-    let task = task as u32;
+pub fn find_faulted_task(start_index: usize) -> Option<NonZeroUsize> {
+    // Coerce to a known size (Rust doesn't assume that usize == u32)
+    let index = start_index as u32;
     let mut response = 0_u32;
     let (_, _) = sys_send(
         TaskId::KERNEL,
         Kipcnum::FindFaultedTask as u16,
-        task.as_bytes(),
+        index.as_bytes(),
         response.as_mut_bytes(),
         &[],
     );
@@ -66,7 +67,7 @@ pub fn find_faulted_task(task: usize) -> Option<NonZeroUsize> {
 /// Returns a [`TaskDumpRegion`](abi::TaskDumpRegion) for this task's descriptor
 ///
 /// The task descriptor is located in kernel memory.
-pub fn get_task_desc_region(task: usize) -> abi::TaskDumpRegion {
+pub fn get_task_desc_region(task: TaskIndex) -> abi::TaskDumpRegion {
     // It is always valid to ask the kernel for the 0th dump region
     get_task_dump_region_inner(task, 0).unwrap_lite()
 }
@@ -76,7 +77,7 @@ pub fn get_task_desc_region(task: usize) -> abi::TaskDumpRegion {
 /// Dumpable regions are located in task RAM, and are returned in sorted
 /// (ascending) order by base address.
 pub fn get_task_dump_region(
-    task: usize,
+    task: TaskIndex,
     region: usize,
 ) -> Option<abi::TaskDumpRegion> {
     // Region 0 is the task descriptor, so we add 1 here
@@ -88,10 +89,10 @@ pub fn get_task_dump_region(
 /// Wrapped by [`get_task_desc_region`] or [`get_task_dump_region`] for
 /// higher-level semantics.
 fn get_task_dump_region_inner(
-    task: usize,
+    task: TaskIndex,
     region: usize,
 ) -> Option<abi::TaskDumpRegion> {
-    let msg = (task as u32, region as u32);
+    let msg = (task.0 as u32, region as u32);
     let mut buf = [0; core::mem::size_of::<(u32, u32)>()];
     ssmarshal::serialize(&mut buf, &msg).unwrap_lite();
 
@@ -107,11 +108,11 @@ fn get_task_dump_region_inner(
 }
 
 pub fn read_task_dump_region(
-    task: usize,
+    task: TaskIndex,
     region: abi::TaskDumpRegion,
     response: &mut [u8],
 ) -> usize {
-    let msg = (task as u32, region);
+    let msg = (task.0 as u32, region);
     let mut buf = [0; core::mem::size_of::<(u32, abi::TaskDumpRegion)>()];
     ssmarshal::serialize(&mut buf, &msg).unwrap_lite();
 
@@ -173,9 +174,9 @@ pub fn read_image_id() -> u64 {
 }
 
 /// Trigger the interrupt(s) mapped to the given task's notification mask.
-pub fn software_irq(task: usize, mask: u32) {
+pub fn software_irq(task: TaskIndex, mask: u32) {
     // Coerce `task` to a known size (Rust doesn't assume that usize == u32)
-    let msg = (task as u32, mask);
+    let msg = (task.0 as u32, mask);
     let mut buf = [0; core::mem::size_of::<(u32, u32)>()];
     ssmarshal::serialize(&mut buf, &msg).unwrap_lite();
 
@@ -223,10 +224,10 @@ pub fn software_irq(task: usize, mask: u32) {
 /// - [`Err`]`(`[`ReadPanicMessageError::BadPanicMessage`]`)` if the task has
 ///   panicked but the panic message buffer is invalid to read from.
 pub fn read_panic_message(
-    task: usize,
+    task: TaskIndex,
     buf: &mut [u8; PANIC_MESSAGE_MAX_LEN],
 ) -> Result<Utf8Chunks<'_>, ReadPanicMessageError> {
-    let task = task as u32;
+    let task = task.0 as u32;
     let (rc, len) = sys_send(
         TaskId::KERNEL,
         Kipcnum::ReadPanicMessage as u16,

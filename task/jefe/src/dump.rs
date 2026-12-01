@@ -8,7 +8,7 @@ use crate::generated::{DUMP_ADDRESS_MAX, DUMP_ADDRESS_MIN, DUMP_AREAS};
 use humpty::{DumpArea, DumpContents};
 use ringbuf::{ringbuf, ringbuf_entry};
 use task_jefe_api::DumpAgentError;
-use userlib::{TaskDumpRegion, UnwrapLite, kipc};
+use userlib::{TaskDumpRegion, TaskIndex, UnwrapLite, kipc};
 
 #[cfg(all(
     armv8m,
@@ -33,11 +33,11 @@ enum Trace {
     ClaimDumpAreaFailed(humpty::DumpError<()>),
     Claiming,
     Dumping {
-        task: usize,
+        task: TaskIndex,
         base: u32,
     },
     DumpingTaskRegion {
-        task: usize,
+        task: TaskIndex,
         base: u32,
         start: u32,
         length: u32,
@@ -180,7 +180,7 @@ fn dump_task_setup(
 }
 
 /// Once a task dump is set up, this function executes it
-fn dump_task_run(base: u32, task: usize) -> Result<(), DumpAgentError> {
+fn dump_task_run(base: u32, task: TaskIndex) -> Result<(), DumpAgentError> {
     ringbuf_entry!(Trace::DumpStart { base });
     let start = userlib::sys_get_timer().now;
 
@@ -190,7 +190,7 @@ fn dump_task_run(base: u32, task: usize) -> Result<(), DumpAgentError> {
     let r = humpty::dump::<(), 512, { humpty::DUMPER_JEFE }>(
         base,
         Some(humpty::DumpTask::new(
-            task as u16,
+            task.0 as u16,
             userlib::sys_get_timer().now,
         )),
         || Ok(None),
@@ -242,7 +242,7 @@ fn dump_task_run(base: u32, task: usize) -> Result<(), DumpAgentError> {
     Ok(())
 }
 
-pub fn dump_task(base: u32, task: usize) -> Result<u8, DumpAgentError> {
+pub fn dump_task(base: u32, task: TaskIndex) -> Result<u8, DumpAgentError> {
     ringbuf_entry!(Trace::Dumping { task, base });
 
     let area = dump_task_setup(base, DumpTaskContents::SingleTask)?;
@@ -298,7 +298,7 @@ pub fn dump_task(base: u32, task: usize) -> Result<u8, DumpAgentError> {
 /// Dumps a specific region from the given task
 pub fn dump_task_region(
     base: u32,
-    task: usize,
+    task: TaskIndex,
     start: u32,
     length: u32,
 ) -> Result<u8, DumpAgentError> {

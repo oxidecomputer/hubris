@@ -109,8 +109,8 @@ use task_jefe_api::Jefe;
 use task_packrat_api::{EreportReadError, EreportWriteError, OxideIdentity};
 use userlib::{
     Addr, FaultInfo, FaultSource, Generation, NotificationBits,
-    ReadPanicMessageError, RecvMessage, ReplyFaultReason, TaskId, TaskIndex,
-    TaskState, UsageError, kipc, sys_get_timer, task_slot,
+    ReadPanicMessageError, RecvMessage, ReplyFaultReason, TaskId, TaskState,
+    UsageError, kipc, sys_get_timer, task_slot,
 };
 use zerocopy::IntoBytes;
 
@@ -810,10 +810,8 @@ impl EreportStore {
         // restarted. If it has been restarted, we will record the ereport with
         // the current generation minus 1, since that was the generation at
         // which the fault occurred.
-        let taskid = TaskId::for_index_and_gen(
-            TaskIndex(task_index as usize),
-            Generation::ZERO,
-        );
+        let taskid =
+            TaskId::for_index_and_gen(task_index.into(), Generation::ZERO);
         let mut taskid = userlib::sys_refresh_task_id(taskid);
 
         let cursor = encode::write::Cursor::new(buf);
@@ -831,7 +829,7 @@ impl EreportStore {
         // If we are able to read the faulted task's status, record a more
         // detailed ereport.
         if let TaskState::Faulted { fault, .. } =
-            kipc::read_task_status(task_index as usize)
+            kipc::read_task_status(task_index.into())
         {
             match fault {
                 FaultInfo::MemoryAccess { address, source } => {
@@ -899,10 +897,8 @@ impl EreportStore {
                 FaultInfo::Panic => {
                     encoder.str("k")?.str("hubris.fault.panic")?;
                     encoder.str("msg")?;
-                    match kipc::read_panic_message(
-                        task_index as usize,
-                        panic_buf,
-                    ) {
+                    match kipc::read_panic_message(task_index.into(), panic_buf)
+                    {
                         Ok(msg_chunks) => {
                             encoder.begin_str()?;
                             for chunk in msg_chunks {
@@ -989,7 +985,7 @@ impl EreportStore {
             // generation that faulted, rather than the current one.
             let generation = u8::from(taskid.generation()).wrapping_sub(1);
             taskid = TaskId::for_index_and_gen(
-                TaskIndex(task_index as usize),
+                task_index.into(),
                 Generation::from(generation),
             );
         }

@@ -101,10 +101,8 @@ pub(crate) fn send(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype = TaskId::for_index_and_gen(
-                TaskIndex(task as usize),
-                Generation::default(),
-            );
+            let prototype =
+                TaskId::for_index_and_gen(task.into(), Generation::default());
 
             sys_refresh_task_id(prototype)
         }
@@ -228,10 +226,8 @@ pub(crate) fn send_lease_read(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype = TaskId::for_index_and_gen(
-                TaskIndex(task as usize),
-                Generation::default(),
-            );
+            let prototype =
+                TaskId::for_index_and_gen(task.into(), Generation::default());
 
             sys_refresh_task_id(prototype)
         }
@@ -357,10 +353,8 @@ pub(crate) fn send_lease_write(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype = TaskId::for_index_and_gen(
-                TaskIndex(task as usize),
-                Generation::default(),
-            );
+            let prototype =
+                TaskId::for_index_and_gen(task.into(), Generation::default());
 
             sys_refresh_task_id(prototype)
         }
@@ -511,10 +505,8 @@ pub(crate) fn send_lease_read_write(
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype = TaskId::for_index_and_gen(
-                TaskIndex(task as usize),
-                Generation::default(),
-            );
+            let prototype =
+                TaskId::for_index_and_gen(task.into(), Generation::default());
 
             sys_refresh_task_id(prototype)
         }
@@ -594,10 +586,8 @@ fn spi_args(stack: &[Option<u32>]) -> Result<(TaskId, u8, usize), Failure> {
                 return Err(Failure::Fault(Fault::BadParameter(0)));
             }
 
-            let prototype = TaskId::for_index_and_gen(
-                TaskIndex(task as usize),
-                Generation::default(),
-            );
+            let prototype =
+                TaskId::for_index_and_gen(task.into(), Generation::default());
 
             sys_refresh_task_id(prototype)
         }

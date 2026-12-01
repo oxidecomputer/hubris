@@ -248,17 +248,17 @@ fn main() -> ! {
 
                     AssistOp::ReadTaskStatus => {
                         caller.reply(0);
-                        let _ = kipc::read_task_status(*msg as usize);
+                        let _ = kipc::read_task_status(TaskIndex::from(*msg));
                     }
 
                     AssistOp::FaultTask => {
                         caller.reply(0);
-                        kipc::fault_task(TaskIndex(*msg as usize));
+                        kipc::fault_task(TaskIndex::from(*msg));
                     }
 
                     AssistOp::RestartTask => {
                         caller.reply(0);
-                        kipc::reinit_task(TaskIndex(*msg as usize), true);
+                        kipc::reinit_task(TaskIndex::from(*msg), true);
                     }
 
                     AssistOp::RefreshTaskIdOffByOne => {

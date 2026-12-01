@@ -306,7 +306,7 @@ impl idl::InOrderJefeImpl for ServerImpl {
                     // Can't dump a non-existent task
                     return Err(DumpAgentError::BadOffset.into());
                 }
-                dump::dump_task(self.dump_areas, task_index as usize)
+                dump::dump_task(self.dump_areas, task_index.into())
                     .map_err(|e| e.into())
             }
 
@@ -323,7 +323,7 @@ impl idl::InOrderJefeImpl for ServerImpl {
                     return Err(DumpAgentError::BadOffset.into());
                 }
                 dump::dump_task_region(
-                    self.dump_areas, task_index as usize, address, length
+                    self.dump_areas, task_index.into(), address, length
                 ).map_err(|e| e.into())
             }
 
@@ -434,7 +434,7 @@ impl idol_runtime::NotificationHandler for ServerImpl {
                         if *restart_at <= now {
                             // This deadline has elapsed, go ahead and stand it
                             // back up.
-                            kipc::reinit_task(TaskIndex(index), true);
+                            kipc::reinit_task(index.into(), true);
                             status.state =
                                 TaskState::Running { started_at: now };
                         } else {
@@ -497,7 +497,7 @@ impl idol_runtime::NotificationHandler for ServerImpl {
                     // dealing with that right now.
                     //
                     // TODO: some kind of circular buffer?
-                    _ = dump::dump_task(self.dump_areas, fault_index);
+                    _ = dump::dump_task(self.dump_areas, fault_index.into());
                 }
 
                 if status.disposition == Disposition::Restart {
@@ -529,7 +529,7 @@ impl idol_runtime::NotificationHandler for ServerImpl {
                         self.any_tasks_in_timeout = true;
                     } else {
                         // Stand it back up immediately
-                        kipc::reinit_task(TaskIndex(fault_index), true);
+                        kipc::reinit_task(fault_index.into(), true);
                         status.state = TaskState::Running { started_at: now };
                     }
                 } else {

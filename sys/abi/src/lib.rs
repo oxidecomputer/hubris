@@ -33,7 +33,30 @@ pub struct TaskId(pub u16);
 ///
 /// This is the lowest [`TaskId::INDEX_BITS`] bits of a [`TaskId`]
 #[derive(Copy, Clone, Debug, Eq, PartialEq, Serialize, Deserialize)]
+#[repr(transparent)]
 pub struct TaskIndex(pub usize);
+
+impl From<u32> for TaskIndex {
+    #[inline]
+    fn from(value: u32) -> Self {
+        // We never run on systems where `usize` is smaller than `u32`
+        Self(value as usize)
+    }
+}
+
+impl From<u16> for TaskIndex {
+    #[inline]
+    fn from(value: u16) -> Self {
+        Self(usize::from(value))
+    }
+}
+
+impl From<usize> for TaskIndex {
+    #[inline]
+    fn from(value: usize) -> Self {
+        Self(value)
+    }
+}
 
 impl TaskId {
     /// The all-ones `TaskId` is reserved to represent the "virtual kernel
