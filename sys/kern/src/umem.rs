@@ -9,7 +9,7 @@ use core::ops::Range;
 use zerocopy::{FromBytes, Immutable, KnownLayout};
 
 use crate::err::InteractFault;
-use crate::task::{TaskTable};
+use crate::task::TaskTable;
 use abi::{Addr, FaultInfo, FaultSource, TaskIndex, UsageError};
 
 /// A (user, untrusted, unprivileged) slice.
