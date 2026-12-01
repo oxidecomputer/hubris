@@ -1634,7 +1634,7 @@ unsafe extern "C" fn handle_fault(task: *mut task::Task) {
         let t = unsafe { &(*task) };
         (
             t.save().exc_return & 0b1000 != 0,
-            usize::from(t.descriptor().index),
+            TaskIndex::from(t.descriptor().index),
         )
     };
 
