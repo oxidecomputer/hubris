@@ -53,18 +53,28 @@ impl DpAddressable for Dhcsr {
 }
 
 impl Dhcsr {
-    pub fn halt() -> Self {
-        Self::DBGKEY | Self::C_HALT | Self::C_DEBUGEN
+    pub const fn halt() -> Self {
+        Self::DBGKEY.union(Self::C_HALT).union(Self::C_DEBUGEN)
     }
     /// Clear C_HALT while keeping debug control.
-    pub fn resume() -> Self {
-        Self::DBGKEY | Self::C_DEBUGEN
+    pub const fn resume() -> Self {
+        Self::DBGKEY.union(Self::C_DEBUGEN)
     }
-    pub fn end_debug() -> Self {
+    pub const fn end_debug() -> Self {
         Self::DBGKEY
     }
+
+    /// Checks if the CPU has entered the halt state.
     pub fn is_halted(self) -> bool {
         self & Self::S_HALT == Self::S_HALT
+    }
+    /// Checks if the CPU has halted AND there has been no sign the
+    /// CPU has started running since the CPU last halted. This is
+    /// designed to catch potential issues where the CPU started
+    /// and then stopped again.
+    pub fn is_still_halted(self) -> bool {
+        self & (Self::S_HALT | Self::S_RESET_ST | Self::S_RETIRE_ST)
+            == Self::S_HALT
     }
     pub fn is_regrdy(self) -> bool {
         self & Self::S_REGRDY == Self::S_REGRDY
@@ -84,6 +94,7 @@ pub const DCRDR: u32 = 0xE000EDF8;
 bitflags! {
     #[derive(PartialEq, Eq, Copy, Clone)]
     pub struct Demcr: u32 {
+        const TRCENA = 1 << 24;
         const MON_EN = 1 << 16;
         const VC_HARDERR = 1 << 10;
         const VC_INTERR = 1 << 9;
@@ -98,6 +109,13 @@ bitflags! {
 
 impl DpAddressable for Demcr {
     const ADDRESS: u32 = 0xE000EDFC;
+}
+
+impl Demcr {
+    /// Halt on reset, with the DWT's registers accessible.
+    pub const fn measuring() -> Self {
+        Self::VC_CORERESET.union(Self::TRCENA)
+    }
 }
 
 // Armv7-M Arch. Ref. Manual - C1.6.1 Debug Fault Status Register
@@ -138,8 +156,12 @@ impl Dfsr {
             .bits()
             != 0
     }
-    pub fn is_vcatch(self) -> bool {
-        self & Self::VCATCH == Self::VCATCH
+    pub const fn events() -> Self {
+        Self::EXTERNAL
+            .union(Self::VCATCH)
+            .union(Self::DWTTRAP)
+            .union(Self::BKPT)
+            .union(Self::HALTED)
     }
 }
 
@@ -204,3 +226,24 @@ pub enum Reg {
 
 pub const _ICSR: u32 = 0xE000ED04;
 pub const VTOR: u32 = 0xE000ED08;
+
+// Cortex-M7 TRM (DDI 0489D) Tables 9-7 and 11-1
+pub const FP_CTRL: u32 = 0xE0002000;
+pub const DWT_FUNCTION: [u32; 4] =
+    [0xE0001028, 0xE0001038, 0xE0001048, 0xE0001058];
+
+/// The core's Cross Trigger Interface, whose outputs can halt and restart it
+///
+/// See the Cortex-M7 TRM chapter 10 and RM0433 §60.5.3, "Cross trigger interfaces".
+pub mod cti {
+    // RM0433, "Cortex-M7 processor ROM table".
+    const BASE: u32 = 0xE0043000;
+    pub const CONTROL: u32 = BASE;
+    pub const INTACK: u32 = BASE + 0x010;
+    pub const APPCLEAR: u32 = BASE + 0x018;
+    pub const TRIGOUTSTATUS: u32 = BASE + 0x134;
+    // In integration mode, this drives the outputs directly
+    pub const ITTRIGOUT: u32 = BASE + 0xEE8;
+    pub const ITCTRL: u32 = BASE + 0xF00;
+    pub const DEVTYPE: u32 = BASE + 0xFCC;
+}
