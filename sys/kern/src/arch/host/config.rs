@@ -26,8 +26,12 @@ include!(concat!(env!("OUT_DIR"), "/host_tasks.rs"));
 #[clap(about = "Host-Run Kernel")]
 struct Args {
     /// Stop after this many milliseconds of execution
-    #[clap(long, value_name = "TICKS")]
+    #[clap(long, value_name = "TICKS", conflicts_with = "timeout")]
     stop_at: Option<u64>,
+    /// Fail after this many milliseconds of execution. Unlike `--stop-at`,
+    /// reaching it exits non-zero. Can be used to catch hung tests.
+    #[clap(long, value_name = "TICKS")]
+    timeout: Option<u64>,
     /// Setting 'realtime' causes the kernel to pause in the idle task for the
     /// required amount of time, instead of "fast forwarding" time.
     #[clap(long)]
@@ -61,8 +65,10 @@ pub(crate) enum TraceFilter {
 
 /// Post-processed version of [`Args`], stored after parsing CLI args once.
 pub(crate) struct HostOptions {
-    /// Stop after this many milliseconds of execution
+    /// Stop (successfully) after this many milliseconds of execution
     pub stop_at: Option<u64>,
+    /// Fail after this many milliseconds of execution
+    pub timeout: Option<u64>,
     /// Setting 'realtime' causes the kernel to pause in the idle task for the
     /// required amount of time, instead of "fast forwarding" time.
     pub realtime: bool,
@@ -115,6 +121,7 @@ static OPTIONS: LazyLock<HostOptions> = LazyLock::new(|| {
 
     HostOptions {
         stop_at: args.stop_at,
+        timeout: args.timeout,
         realtime: args.realtime,
         trace,
         task_dir,
