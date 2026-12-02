@@ -1704,7 +1704,7 @@ unsafe extern "C" fn handle_fault(task: *mut task::Task) {
             task::NextTask::Same => &mut tasks[idx],
         };
 
-        if core::ptr::eq(next as *const _, task as *const _) {
+        if core::ptr::eq(next, task) {
             panic!("attempt to return to Task #{idx} after fault");
         }
 
