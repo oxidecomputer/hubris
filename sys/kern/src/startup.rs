@@ -87,14 +87,11 @@ pub unsafe fn start_kernel(tick_divisor: u32) -> ! {
     // Safety: we have fully initialized this and can shed the uninit part.
     let task_table: &mut [Task; HUBRIS_TASK_COUNT] =
         unsafe { core::mem::transmute(task_table) };
-    // Safety: TaskTable is a transparent wrapper around an array
-    let task_table: &mut TaskTable =
-        unsafe { core::mem::transmute(task_table) };
+    let task_table = TaskTable::from_array_mut(task_table);
 
     // Great! Pick our first task. We'll act like we're scheduling after the
     // last task, which will cause a scan from 0 on.
-    let first_task =
-        crate::task::select(abi::TaskIndex(task_table.len() - 1), task_table);
+    let first_task = crate::task::select(task_table.last_index(), task_table);
 
     crate::arch::ArchImpl::apply_memory_protection(first_task);
     TASK_TABLE_IN_USE.store(false, Ordering::Release);
@@ -127,11 +124,7 @@ pub(crate) fn with_task_table<R>(body: impl FnOnce(&mut TaskTable) -> R) -> R {
     // MaybeUninit.
     let task_table: &mut [Task; HUBRIS_TASK_COUNT] =
         unsafe { task_table.as_mut_unchecked() };
-
-    // Safety: `TaskTable` is a transparent type wrapping an inner
-    // `[Task; HUBRIS_TASK_COUNT]`
-    let task_table: &mut TaskTable =
-        unsafe { core::mem::transmute(task_table) };
+    let task_table = TaskTable::from_array_mut(task_table);
 
     let r = body(task_table);
 

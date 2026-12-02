@@ -977,15 +977,35 @@ pub fn try_current_id(tasks: &TaskTable, index: TaskIndex) -> Option<TaskId> {
         .map(|t| TaskId::for_index_and_gen(index, t.generation()))
 }
 
+use crate::startup::HUBRIS_TASK_COUNT;
+
 /// Array of task handles, accessed through a [`TaskIndex`]
 #[repr(transparent)]
-pub struct TaskTable([Task; crate::startup::HUBRIS_TASK_COUNT]);
+pub struct TaskTable([Task; HUBRIS_TASK_COUNT]);
 
 #[allow(clippy::len_without_is_empty)]
 impl TaskTable {
     #[inline(always)]
-    pub fn len(&self) -> usize {
+    pub fn from_array_mut(
+        arr: &mut [Task; HUBRIS_TASK_COUNT],
+    ) -> &mut TaskTable {
+        // SAFETY: the TaskTable is a transparent wrapper around an array
+        unsafe {
+            core::mem::transmute::<&mut [Task; HUBRIS_TASK_COUNT], &mut TaskTable>(
+                arr,
+            )
+        }
+    }
+
+    #[inline(always)]
+    pub const fn len(&self) -> usize {
         self.0.len()
+    }
+
+    /// Returns the index of the last task in the table
+    #[inline(always)]
+    pub const fn last_index(&self) -> TaskIndex {
+        TaskIndex(self.0.len() - 1)
     }
 
     #[inline(always)]
@@ -999,11 +1019,11 @@ impl TaskTable {
     }
 
     #[inline(always)]
-    pub fn iter(&mut self) -> impl Iterator<Item = &Task> {
+    pub fn iter(&self) -> impl Iterator<Item = &Task> {
         self.0.iter()
     }
 
-    /// Utility routine for getting `&mut` to _two_ elements of a slice, at
+    /// Utility routine for getting `&mut` to _two_ elements of a task table, at
     /// indexes `i` and `j`. `i` and `j` must be distinct, or this will panic.
     #[inline(always)]
     pub fn index2_distinct(
