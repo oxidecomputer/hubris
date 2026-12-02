@@ -74,6 +74,23 @@ jobs:
       - name: Clippy check
         run:  cargo clippy -pxtask -- --deny warnings
 
+  host-test-suite:
+    name: Run the kernel test suite on the host
+    runs-on: ubuntu-latest
+    # Backup, the kernel only checks --timeout when a task makes a syscall, so a
+    # task spinning without one would hang the run despite the 2m `--timeout`.
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout the source code
+        uses: actions/checkout@v6
+      - name: Build
+        run: cargo xtask host-run --no-run app/host/kernel-tests.toml
+      - name: Run
+        # --timeout returns an error if it is reached (unlike --stop-at)
+        run: target/host/tests-host/kernel --realtime --timeout 120000
+
   check-tools:
     name: Check host tools
     runs-on: ubuntu-latest
@@ -97,7 +114,7 @@ jobs:
       - name: Checkout the source code
         uses: actions/checkout@v6
 
-      - name: cargo fmt 
+      - name: cargo fmt
         run: cargo fmt --all --check
 
   docs-build:
@@ -243,7 +260,7 @@ jobs:
       #
       # Note that this causes very funny behavior in GitHub Action's workflow UI, as apparently step
       # duration estimates are based on time reported by the runner???
-      - name: Move forward in time to ensure a different build date 
+      - name: Move forward in time to ensure a different build date
         run: |
           echo "Before time change: $(date)"
 
