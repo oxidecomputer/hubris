@@ -7200,6 +7200,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "test-driver"
+version = "0.1.0"
+dependencies = [
+ "test-api",
+ "userlib",
+ "zerocopy 0.8.63",
+]
+
+[[package]]
 name = "test-idol-api"
 version = "0.1.0"
 dependencies = [

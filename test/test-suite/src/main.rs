@@ -18,8 +18,11 @@
 //!
 //! The Idol server, `test-idol-server`, tests Idol-mediated IPC.  It must be
 //! included in the image with the name `idol`, but its ID is immaterial.
-#![no_std]
-#![no_main]
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", no_main)]
+// Cases that need real hardware are cfg'd out on the host, which leaves some of
+// their helpers unused.
+#![cfg_attr(not(target_os = "none"), allow(unused))]
 #![forbid(clippy::wildcard_imports)]
 
 use hubris_num_tasks::NUM_TASKS;
@@ -82,14 +85,30 @@ test_cases! {
     test_floating_point_highregs,
     #[cfg(any(armv7m, armv8m))]
     test_floating_point_fault,
+    // disabled on host: host faults carry no address
+    #[cfg(target_os = "none")]
     test_fault_badmem,
+    // disabled on host: 8 KiB doesn't overflow a host stack
+    #[cfg(target_os = "none")]
     test_fault_stackoverflow,
+    // disabled on host: thumb-only
+    #[cfg(target_os = "none")]
     test_fault_execdata,
+    // disabled on host: thumb-only
+    #[cfg(target_os = "none")]
     test_fault_illop,
+    // disabled on host: assumes 32-bit pointers
+    #[cfg(target_os = "none")]
     test_fault_nullexec,
     test_fault_textoob,
+    // disabled on host: assumes 32-bit pointers
+    #[cfg(target_os = "none")]
     test_fault_stackoob,
+    // disabled on host: no bus faults on the host, only SIGSEGV
+    #[cfg(target_os = "none")]
     test_fault_buserror,
+    // disabled on host: thumb-only
+    #[cfg(target_os = "none")]
     test_fault_illinst,
     #[cfg(any(armv7m, armv8m))]
     test_fault_divzero,
@@ -128,7 +147,11 @@ test_cases! {
     test_idol_ssmarshal,
     test_idol_ssmarshal_multiarg,
     test_idol_ssmarshal_multiarg_enum,
+    // // disabled on host: irqs not supported yet
+    #[cfg(target_os = "none")]
     test_irq_notif,
+    // // disabled on host: irqs not supported yet
+    #[cfg(target_os = "none")]
     test_irq_status,
     #[cfg(feature = "fru-id-eeprom")]
     at24csw080::test_at24csw080,
@@ -304,6 +327,7 @@ cfg_select! {
 
 /// Tests a memory fault, which ensures that the address reporting is correct,
 /// and that the MPU is on.
+#[cfg(target_os = "none")]
 fn test_fault_badmem() {
     let bad_address = BAD_ADDRESS;
     let fault = test_fault(AssistOp::BadMemory, bad_address);
@@ -317,6 +341,7 @@ fn test_fault_badmem() {
     );
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_stackoverflow() {
     let fault = test_fault(AssistOp::StackOverflow, 0);
 
@@ -330,10 +355,12 @@ fn test_fault_stackoverflow() {
     }
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_execdata() {
     assert_fault_eq!(test_fault(AssistOp::ExecData, 0), FaultInfo::IllegalText);
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_illop() {
     let fault = test_fault(AssistOp::IllegalOperation, 0);
 
@@ -345,6 +372,7 @@ fn test_fault_illop() {
     }
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_nullexec() {
     assert_fault_eq!(
         test_fault(AssistOp::BadExec, BAD_ADDRESS),
@@ -365,6 +393,7 @@ fn test_fault_textoob() {
     }
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_stackoob() {
     let fault = test_fault(AssistOp::StackOutOfBounds, 0);
     match fault {
@@ -377,6 +406,7 @@ fn test_fault_stackoob() {
     }
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_buserror() {
     let fault = test_fault(AssistOp::BusError, 0);
 
@@ -390,6 +420,7 @@ fn test_fault_buserror() {
     }
 }
 
+#[cfg(target_os = "none")]
 fn test_fault_illinst() {
     assert_fault_eq!(
         test_fault(AssistOp::IllegalInstruction, 0),
@@ -1482,6 +1513,7 @@ fn test_post() {
 }
 
 /// Tests that a task is notified on receipt of a hardware interrupt.
+#[cfg(target_os = "none")]
 fn test_irq_notif() {
     userlib::sys_irq_control(notifications::TEST_IRQ_MASK, true);
 
@@ -1504,6 +1536,7 @@ fn test_irq_notif() {
 }
 
 /// Tests the IRQ_STATUS syscall.
+#[cfg(target_os = "none")]
 fn test_irq_status() {
     userlib::sys_irq_control(notifications::TEST_IRQ_MASK, false);
 
@@ -1648,7 +1681,7 @@ fn read_runner_notifications() -> u32 {
 }
 
 /// Actual entry point.
-#[unsafe(export_name = "main")]
+#[cfg_attr(target_os = "none", unsafe(export_name = "main"))]
 fn main() -> ! {
     // Work out the assistant generation. Restart it to ensure it's running
     // before we try talking to it. TODO: this is kind of gross, we need a way
@@ -1678,7 +1711,8 @@ fn main() -> ! {
                 match op {
                     SuiteOp::RunCase => {
                         let (&idx, caller) =
-                            msg.fixed::<usize, ()>().ok_or(2u32)?;
+                            msg.fixed::<u32, ()>().ok_or(2u32)?;
+                        let idx = idx as usize;
                         caller.reply(());
                         ringbuf_entry!(Trace::TestStart);
 
@@ -1686,6 +1720,10 @@ fn main() -> ! {
                         // `TESTS` is only `pub static mut` to ensure that it's
                         // compiled into the binary; no one mutates it.
                         unsafe {
+                            // There's no humility on the host to provide the
+                            // case name, so we grab it here.
+                            #[cfg(not(target_os = "none"))]
+                            eprintln!("suite: case {idx}: {}", TESTS[idx].0);
                             TESTS[idx].1();
                         }
 
@@ -1702,6 +1740,12 @@ fn main() -> ! {
                         );
                         assert_eq!(rc, 0);
                         assert_eq!(len, 0);
+                    }
+                    SuiteOp::CaseCount => {
+                        let (_, caller) = msg.fixed::<(), u32>().ok_or(2u32)?;
+                        // SAFETY: Same as `RunCase`, nothing mutates `TESTS`.
+                        let tests = unsafe { TESTS };
+                        caller.reply(tests.len() as u32);
                     }
                 }
                 Ok(())
