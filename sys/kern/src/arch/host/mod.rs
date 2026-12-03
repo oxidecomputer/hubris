@@ -80,7 +80,7 @@ mod config;
 /// Interactions with task processes
 mod host_task;
 
-use config::{HOST_TASKS, MAX_TASK_NAME_WIDTH, options};
+use config::{EndTimePolicy, HOST_TASKS, MAX_TASK_NAME_WIDTH, options};
 use host_task::{Call, PROCESSES, SavedState, spawn_task};
 use trace::{describe_syscall, syscall_name, tracing};
 
@@ -129,18 +129,18 @@ fn current_task_index() -> (*mut Task, usize) {
 /// next syscall, and run the kernel for it.
 fn step() {
     // Check if we're already done
-    if let Some(stop) = options().stop_at
-        && u64::from(Host::now()) > stop
+    if let Some((end, policy)) = options().end_time
+        && u64::from(Host::now()) > end
     {
-        finish!("time reached the configured stop at {stop} ticks")
-    }
-    if let Some(timeout) = options().timeout
-        && u64::from(Host::now()) > timeout
-    {
-        fail!(
-            hostcall::KERNEL_EXIT_TIMEOUT,
-            "time reached the configured timeout at {timeout} ticks"
-        )
+        match policy {
+            EndTimePolicy::StopAt => {
+                finish!("time reached the configured stop at {end} ticks")
+            }
+            EndTimePolicy::Timeout => fail!(
+                hostcall::KERNEL_EXIT_TIMEOUT,
+                "time reached the configured timeout at {end} ticks"
+            ),
+        }
     }
 
     let (current, index) = current_task_index();
@@ -157,7 +157,7 @@ fn step() {
         // have no deadlines and nothing to do, we'd be waiting forever. Just
         // bail instead.
         let Some(deadline) = next_deadline else {
-            if options().timeout.is_some() {
+            if matches!(options().end_time, Some((_, EndTimePolicy::Timeout))) {
                 fail!(
                     hostcall::KERNEL_EXIT_DEADLOCK,
                     "every task is blocked and no timer is pending"
@@ -314,7 +314,7 @@ fn idle_wait(deadline: Timestamp) {
     // Clamp the time we wait until to the stop time, if set. This means we
     // can "kill" the simulation while sitting in idle instead of when the next
     // task would resume.
-    if let Some(stop) = options().stop_at.or(options().timeout) {
+    if let Some((stop, _)) = options().end_time {
         target = target.min(Timestamp::from(stop + 1));
     }
 
