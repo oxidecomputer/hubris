@@ -4,10 +4,11 @@
 
 //! "Assistant" task for testing interprocess interactions.
 
-#![no_std]
-#![no_main]
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", no_main)]
 #![forbid(clippy::wildcard_imports)]
 
+#[cfg(target_os = "none")]
 use core::arch::asm;
 use hubris_num_tasks::NUM_TASKS;
 use test_api::AssistOp;
@@ -34,6 +35,7 @@ fn stackblow(_arg: u32) {
 }
 
 #[inline(never)]
+#[cfg(target_os = "none")]
 fn execdata(_arg: u32) {
     unsafe {
         let c = [0x4770u16]; // bx lr
@@ -48,9 +50,11 @@ fn execdata(_arg: u32) {
     }
 }
 
+#[cfg(target_os = "none")]
 static BXLR: [u16; 1] = [0x4770u16];
 
 #[inline(never)]
+#[cfg(target_os = "none")]
 fn illop(_arg: u32) {
     unsafe {
         // This should attempt to execute with the Thumb bit clear, so
@@ -61,6 +65,7 @@ fn illop(_arg: u32) {
 }
 
 #[inline(never)]
+#[cfg(target_os = "none")]
 fn badexec(arg: u32) {
     unsafe {
         let val: u32 = arg | 1;
@@ -85,6 +90,7 @@ fn textoob(_arg: u32) {
 }
 
 #[inline(never)]
+#[cfg(target_os = "none")]
 fn stackoob(_arg: u32) {
     let c = [0xdeu8; 16];
 
@@ -108,6 +114,7 @@ fn busfault(_arg: u32) {
 }
 
 #[inline(never)]
+#[cfg(target_os = "none")]
 fn illinst(_arg: u32) {
     unsafe {
         // an illegal instruction
@@ -145,7 +152,7 @@ fn eat_some_pi(highregs: bool) {
     }
 }
 
-#[unsafe(export_name = "main")]
+#[cfg_attr(target_os = "none", unsafe(export_name = "main"))]
 fn main() -> ! {
     let mut buffer = [0; 4];
     let mut last_reply = 0u32;
@@ -159,12 +166,17 @@ fn main() -> ! {
         #[cfg(any(armv7m, armv8m))]
         (AssistOp::DivZero, divzero),
         (AssistOp::StackOverflow, stackblow),
+        #[cfg(target_os = "none")]
         (AssistOp::ExecData, execdata),
+        #[cfg(target_os = "none")]
         (AssistOp::IllegalOperation, illop),
+        #[cfg(target_os = "none")]
         (AssistOp::BadExec, badexec),
         (AssistOp::TextOutOfBounds, textoob),
+        #[cfg(target_os = "none")]
         (AssistOp::StackOutOfBounds, stackoob),
         (AssistOp::BusError, busfault),
+        #[cfg(target_os = "none")]
         (AssistOp::IllegalInstruction, illinst),
     ];
 
