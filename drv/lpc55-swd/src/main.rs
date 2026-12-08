@@ -320,7 +320,7 @@ use armv7debug::{
 /// VCATCH to never trigger, and then into the user firmware. We sprinkle
 /// program counter watchpoints everywhere† user code could run, and these
 /// watchpoints still work in SECURITY=1, unless SWD is fully disabled (which
-/// swe would notice).
+/// we would notice).
 ///
 /// We *don't* actually set watchpoints in the secure bootloader region, we've
 /// found it typically soft-locks the system, and can be rescued, but was
