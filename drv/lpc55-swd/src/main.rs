@@ -213,6 +213,9 @@ enum Trace {
         addr: u32,
         data: u32,
     },
+    DwtCatchHit {
+        comparator: u8,
+    },
     UnexpectedHalt {
         vtor: u32,
         pc: u32,
@@ -335,9 +338,92 @@ const MAX_RETRIES: u32 = 2000;
 mod armv7debug;
 
 use armv7debug::{
-    DCRDR, DCRSR, DWT_FUNCTION, Demcr, Dfsr, Dhcsr, DpAddressable, FP_CTRL,
-    Reg, VTOR, cti,
+    DCRDR, DCRSR, Demcr, Dfsr, Dhcsr, DpAddressable, FP_CTRL, Reg, VTOR, cti,
+    dwt,
 };
+
+/// The ranges we will cover with DWT program counter watchpoints.
+///
+/// These watchpoints are intended to catch a firmware that sets SECURITY=1,
+/// which would vector through the secure ROM bootloader, which causes our
+/// VCATCH to never trigger, and then into the user firmware. We sprinkle
+/// program counter watchpoints everywhere† user code could run, and these
+/// watchpoints still work in SECURITY=1, unless SWD is fully disabled (which
+/// we would notice).
+///
+/// We *don't* actually set watchpoints in the secure bootloader region, we've
+/// found it typically soft-locks the system, and can be rescued, but was
+/// deemed not worth it because once user code is eventually executed we'll
+/// catch it anyway. It also generally left SWD disabled, which is still a
+/// "FAIL" for measurement, but doesn't give us much info to go on.
+///
+/// DWT program counter watchpoints do experimentally seem to have some "lag":
+/// we've observed 3-5 instructions being retired AFTER a watchpoint was hit,
+/// which leaves some window for code to execute. We do not believe that there
+/// is any sequence of <= 5 instructions that can evade the eventual halt which
+/// allows for RoT observation.
+///
+/// †: We don't cover some regions code COULD run from, like FMC NOR/PSRAM, or
+/// SDRAM, but these are disabled at reset (so user code can't start there),
+/// and enabling them takes code running from a covered range first.
+const DWT_CATCH: [DwtRange; dwt::COMPARATORS] = [
+    // 0x0000_0000-0x0FFF_FFFF: ITCM and FLASH
+    DwtRange::new(0x0000_0000, 28),
+    // 0x1000_0000-0x100F_FFFF: Undocumented SRAM1-3 alias
+    //
+    // This is listed as "RESERVED" in RM0433 (our part), but these aliases are
+    // documented in RM0399 (a similar part, potentially the same die), as used
+    // for the Cortex-M4 core. We experimentally tested these aliases and found
+    // them to be functional.
+    //
+    // Executing from SRAM1-3 requires enabling via RCC_AHB2ENR and shouldn't
+    // be possible from reset, but we can cover it anyway, so we do.
+    DwtRange::new(0x1000_0000, 20),
+    // 0x2000_0000-0x3FFF_FFFF: All SRAM regions
+    //
+    // As above, some of these regions require RCC enabling after reset, which
+    // shouldn't be possible, but we can cover them all easily. However this
+    // also includes ranges like DTCM/AXI SRAM, which we definitely DO want to
+    // always cover as they are viable execution choices.
+    DwtRange::new(0x2000_0000, 29),
+    // 0x8000_0000-0xBFFF_FFFF: External devices (FMC NAND and QUADSPI)
+    //
+    // Again, these are off by default, and would require enabling, but we
+    // cover them defensively anyway.
+    DwtRange::new(0x8000_0000, 30),
+];
+
+/// An address range to cover with DWT watchpoints
+///
+/// This matches the format used by the DWT configuration registers. Ranges are
+/// specified using a base address and a mask. The mask specifies how many of
+/// the least significant bits are ignored.
+///
+/// For example, `{ base: 0x0001_0000, mask_bits: 16 }` would cover the range
+/// `0x0001_0000` to `0x0001_FFFF`, as the lowest 16 bits are ignored.
+#[derive(Copy, Clone)]
+struct DwtRange {
+    base: u32,
+    mask_bits: u32,
+}
+
+impl DwtRange {
+    /// Creates a new [`DwtRange`].
+    ///
+    /// See the type docs for details.
+    ///
+    /// Panics unless `base` is aligned to the range's size, as the
+    /// comparator's behavior is UNPREDICTABLE if `DWT_COMP` has any of the
+    /// masked bits set according to Armv7-M-Debug spec, under "Comparator
+    /// behavior for data address matching".
+    ///
+    /// Intended to be used as const values at compile time.
+    const fn new(base: u32, mask_bits: u32) -> Self {
+        assert!(mask_bits < 32);
+        assert!(base & ((1 << mask_bits) - 1) == 0);
+        Self { base, mask_bits }
+    }
+}
 
 #[derive(Copy, Clone, PartialEq)]
 enum Port {
@@ -1744,17 +1830,25 @@ impl ServerImpl {
         // Typical wait looks to be 5ms.
         self.wait_for_sp_halt(WAIT_FOR_HALT_MS)?;
 
+        // Ensure that DWT's program counter watchpoints are still configured
+        // and armed, AND that they were never hit, which would signal an image
+        // that attempted to dodge our VCATCH halt.
+        //
+        // This comes before the halt reason check to give a more specific
+        // trace error.
+        if let Some(comparator) = self.check_dwt_catch()? {
+            return Err(Trace::DwtCatchHit { comparator });
+        }
+
         // Check that RESET was caught; if we halted for some other
         // reason (or can't read DFSR), then that's a bad sign.
         self.check_halt_reason(Dfsr::VCATCH)?;
         self.check_debug_state()?;
-        for addr in DWT_FUNCTION {
-            self.check_debug_reg(DebugRegCheck {
-                addr,
-                mask: 0xF,
-                expected: 0,
-            })?;
-        }
+
+        // Now that we know the system is halted by vcatch, disable DWT program
+        // counter watchpoints, otherwise endoscope will immediately hit them.
+        self.disarm_dwt_catch()?;
+
         self.check_boot_state()?;
         let swapped = self.check_option_bytes()?;
 
@@ -1788,18 +1882,99 @@ impl ServerImpl {
         do_write(cti::INTACK, 0xFF)?;
         // KEY set, ENABLE clear
         do_write(FP_CTRL, 0b10)?;
-        do_write(DWT_FUNCTION[0], 0)?;
-        do_write(DWT_FUNCTION[1], 0)?;
-        do_write(DWT_FUNCTION[2], 0)?;
-        do_write(DWT_FUNCTION[3], 0)?;
+
+        // Configure DWT watchpoints to catch the program counter going rogue.
+        // This protects against an image with SECURITY=1 which will ignore our
+        // configured VCATCH.
+        //
+        // NOTE: this requires `Demcr->TRCENA` to be set, which
+        // `Demcr::measuring()` enables above.
+        for (i, range) in DWT_CATCH.iter().enumerate() {
+            do_write(dwt::COMP[i], range.base)?;
+            do_write(dwt::MASK[i], range.mask_bits)?;
+            do_write(dwt::FUNCTION[i], dwt::FUNCTION_PC_MATCH)?;
+        }
         do_write(Dfsr::ADDRESS, Dfsr::events().bits())?;
 
         self.check_debug_state()?;
+        self.check_dwt_comparators()?;
+        // Any dwt catch here is stale and can be ignored.
+        let _ = self.check_dwt_catch()?;
         self.check_halt_reason(Dfsr::empty())
     }
 
-    /// Reads back what `clear_debug_state` wrote, except to the DWT, which
-    /// cannot act until the core runs and is checked at the halt
+    /// Sanity check: make sure we have enough DWT comparators to cover the
+    /// address patterns we want to watch. This should always succeed on the
+    /// STM32H7.
+    fn check_dwt_comparators(&mut self) -> Result<(), Trace> {
+        // CTRL->NUMCOMP contains the number of comparator channels.
+        let addr = dwt::CTRL;
+        let data = self
+            .read_single_target_addr(addr)
+            .map_err(|_| Trace::DebugStateAccessError { addr })?;
+        let supported = (data >> dwt::CTRL_NUMCOMP_SHIFT) as usize;
+        if supported < DWT_CATCH.len() {
+            return Err(Trace::UnexpectedDebugState { addr, data });
+        }
+        Ok(())
+    }
+
+    /// Check all DWT comparators.
+    ///
+    /// Checks that every comparator is still set to its range from `DWT_CATCH`
+    /// and still armed, and returns the first comparator (if any) whose
+    /// "matched" flag was set. Reading clears any "matched" flags.
+    fn check_dwt_catch(&mut self) -> Result<Option<u8>, Trace> {
+        let mut matched = None;
+        for (i, range) in DWT_CATCH.iter().enumerate() {
+            // All comparators should still have the same base addr we set
+            // them to watch
+            self.check_debug_reg(DebugRegCheck {
+                addr: dwt::COMP[i],
+                mask: !0,
+                expected: range.base,
+            })?;
+            // All comparators should still have the same addr range mask we
+            // set them to watch
+            self.check_debug_reg(DebugRegCheck {
+                addr: dwt::MASK[i],
+                mask: dwt::MASK_MASK,
+                expected: range.mask_bits,
+            })?;
+            // All comparators should be armed. If there was a match, store it
+            // to be returned.
+            let function = self.check_debug_reg(DebugRegCheck {
+                addr: dwt::FUNCTION[i],
+                mask: dwt::FUNCTION_FUNCTION,
+                expected: dwt::FUNCTION_PC_MATCH,
+            })?;
+            if function & dwt::FUNCTION_MATCHED != 0 {
+                matched = matched.or(Some(i as u8));
+            }
+        }
+        Ok(matched)
+    }
+
+    /// Attempt to disarm the catch-all comparators.
+    ///
+    /// Always attempts to disarm all comparators. Returns `Ok(())` if all
+    /// writes were successful.
+    ///
+    /// On failure, returns the error for the first comparator that could not be
+    /// written.
+    ///
+    /// Needs `DEMCR.TRCENA` set.
+    fn disarm_dwt_catch(&mut self) -> Result<(), Trace> {
+        let mut result = Ok(());
+        for addr in dwt::FUNCTION {
+            if self.write_single_target_addr(addr, 0).is_err() {
+                result = result.and(Err(Trace::DebugStateAccessError { addr }));
+            }
+        }
+        result
+    }
+
+    /// Reads back non-DWT registers written by `clear_debug_state`
     fn check_debug_state(&mut self) -> Result<(), Trace> {
         self.check_debug_reg(DebugRegCheck {
             addr: Demcr::ADDRESS,
@@ -1839,7 +2014,7 @@ impl ServerImpl {
         Ok(())
     }
 
-    fn check_debug_reg(&mut self, s: DebugRegCheck) -> Result<(), Trace> {
+    fn check_debug_reg(&mut self, s: DebugRegCheck) -> Result<u32, Trace> {
         let DebugRegCheck {
             addr,
             mask,
@@ -1851,7 +2026,7 @@ impl ServerImpl {
         if data & mask != expected {
             return Err(Trace::UnexpectedDebugState { addr, data });
         }
-        Ok(())
+        Ok(data)
     }
 
     /// Checks that `DFSR` shows `expected` and no other debug event, then
@@ -2037,6 +2212,11 @@ impl ServerImpl {
 
     /// Undoes `reset_into_debug_halt`, letting the SP run
     fn end_debug(&mut self) -> Result<(), Trace> {
+        // Best effort: with `C_DEBUGEN` clear (checked below), an armed
+        // comparator cannot halt the core anyway.
+        if let Err(e) = self.disarm_dwt_catch() {
+            ringbuf_entry!(e);
+        }
         self.disable_vector_catch();
         for _ in 0..3 {
             self.disable_halting_debug();
