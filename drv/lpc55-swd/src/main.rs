@@ -224,10 +224,23 @@ enum Trace {
     EndDebugFailed,
     RecoveringSp,
     RecoverSpFailed,
+    RecoverSpSkippedDongle,
     SwdError(SpCtrlError),
+    ResetIntoDebugHalt(ResetPhase),
 }
 
 ringbuf!(Trace, 128, Trace::None);
+
+/// Reset phases of `measure_sp_and_record()`
+#[derive(Copy, Clone, PartialEq)]
+enum ResetPhase {
+    /// First reset: discards firmware changes before halt
+    Clean,
+    /// Second reset: for endoscope measurement
+    Measure,
+    /// Third reset: exits endoscope and enters firmware
+    Boot,
+}
 
 impl From<SpCtrlError> for Trace {
     fn from(e: SpCtrlError) -> Self {
@@ -1707,7 +1720,13 @@ impl ServerImpl {
     /// After this function completes, the caller must call `end_debug`
     /// (on `Ok`) or `recover_sp` (on `Err`) to avoid leaving the SP halted
     /// after reset.
-    fn reset_into_debug_halt(&mut self) -> Result<bool, Trace> {
+    fn reset_into_debug_halt(
+        &mut self,
+        phase: ResetPhase,
+    ) -> Result<bool, Trace> {
+        // Note which reset phase we are in
+        ringbuf_entry!(Trace::ResetIntoDebugHalt(phase));
+
         // Asserting SP_RESET for >1ms here works.
         self.sp_reset_enter();
         hl::sleep_for(1);
@@ -2056,7 +2075,20 @@ impl ServerImpl {
     ///
     /// This function is safe to call from any failed measurement state, and
     /// does not touch the measurement log.
+    ///
+    /// Does nothing if a debugger is detected as attached.
     fn recover_sp(&mut self) {
+        // We may have failed a prior operation because a debugger attached.
+        //
+        // Check this, on the off chance it happened just as we were measuring.
+        // It's okay to bail here: the JTAG_DETECT notification handler will
+        // invalidate the log and switch our pins away on the next go-around
+        // anyway.
+        if self.swd_dongle_detected() {
+            ringbuf_entry!(Trace::RecoverSpSkippedDongle);
+            return;
+        }
+
         ringbuf_entry!(Trace::RecoveringSp);
         // Reset the SP into normal operation.  We may have failed in the
         // middle of a transfer, so start SWD afresh.
@@ -2084,12 +2116,17 @@ impl ServerImpl {
     /// On `Err`, the measurement log has been invalidated and the SP has been
     /// reset with debug disabled, and is running its firmware unmeasured.
     fn reset_and_measure_sp(&mut self) -> Result<(), Trace> {
+        // NOTE: if `measure_sp_and_record` succeeds, we call `end_debug`.
+        // If EITHER of those fail, do recovery. Don't refactor this into a
+        // single match, which would skip recovery if `end_debug` failed!
         let result =
-            self.measure_and_record_sp().and_then(|()| self.end_debug());
+            self.measure_sp_and_record().and_then(|()| self.end_debug());
         if let Err(e) = result {
             ringbuf_entry!(e);
             // Invalidate *before* letting the SP run, in case ONLY `end_debug`
-            // failed and a new measurement was written
+            // failed and a new measurement was written. Otherwise, this is
+            // redundant but harmless as `do_handle_sp_reset()` already handled
+            // the invalidation.
             self.invalidate_sp_measurement();
             self.recover_sp();
         }
@@ -2107,12 +2144,12 @@ impl ServerImpl {
     ///
     /// This is a very long function but it turns out to be easier to review
     /// the logic vs breaking it up into smaller functions
-    fn measure_and_record_sp(&mut self) -> Result<(), Trace> {
+    fn measure_sp_and_record(&mut self) -> Result<(), Trace> {
         // SP firmware may have run before the first halt, using settings that
         // it changed back before we could check them.  Reset again, so that we
         // measure an SP that started from settings we have checked.
-        self.reset_into_debug_halt()?;
-        let swapped = self.reset_into_debug_halt()?;
+        self.reset_into_debug_halt(ResetPhase::Clean)?;
+        let swapped = self.reset_into_debug_halt(ResetPhase::Measure)?;
 
         // Time the total length this takes to run
         let total_start = sys_get_timer().now;
@@ -2221,7 +2258,7 @@ impl ServerImpl {
         // Reset the SP again to undo the effects of `endoscope`.  This is the
         // reset that starts the SP's firmware, so only record the measurement
         // if it leads to the image that we measured.
-        if self.reset_into_debug_halt()? != swapped {
+        if self.reset_into_debug_halt(ResetPhase::Boot)? != swapped {
             return Err(Trace::BankSwapped);
         }
 
