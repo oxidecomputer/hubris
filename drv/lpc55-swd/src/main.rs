@@ -218,6 +218,8 @@ enum Trace {
     UnexpectedReset,
     BankSwapped,
     EndDebugFailed,
+    RecoveringSp,
+    RecoverSpFailed,
 }
 
 ringbuf!(Trace, 128, Trace::None);
@@ -1690,8 +1692,10 @@ impl ServerImpl {
     /// banks are swapped.
     ///
     /// In all cases, the reset line is not asserted when this function returns.
-    /// Also in all cases, the caller must call `end_debug`: until then, any
-    /// further reset halts the SP instead of starting its firmware.
+    ///
+    /// After this function completes, the caller must call `end_debug`
+    /// (on `Ok`) or `recover_sp` (on `Err`) to avoid leaving the SP halted
+    /// after reset.
     #[allow(clippy::result_unit_err)]
     fn reset_into_debug_halt(&mut self) -> Result<bool, ()> {
         // Asserting SP_RESET for >1ms here works.
@@ -2050,12 +2054,15 @@ impl ServerImpl {
         }
     }
 
-    /// Function designed for error recovery. Clear any debug halt and
-    /// then reset, putting the SP back into a functional state. This
-    /// function provides no guarantees about the state of measurements
-    #[inline]
-    fn clear_debug_and_reset(&mut self, e: Trace) {
-        ringbuf_entry!(e);
+    /// Recovers from a failed measurement
+    ///
+    /// This enters reset, disables debug, and then releases reset to allow the
+    /// firmware to boot.
+    ///
+    /// This function is safe to call from any failed measurement state, and
+    /// does not touch the measurement log.
+    fn recover_sp(&mut self) {
+        ringbuf_entry!(Trace::RecoveringSp);
         // Reset the SP into normal operation.  We may have failed in the
         // middle of a transfer, so start SWD afresh.
         self.sp_reset_enter();
@@ -2064,19 +2071,49 @@ impl ServerImpl {
         let _ = self.do_setup_swd();
         let released = self.end_debug();
         self.sp_reset_leave();
-        if released.is_err() {
-            let _ = self.end_debug();
+        if released.is_err() && self.end_debug().is_err() {
+            // Uh oh: SWD failed even with the SP in reset.
+            //
+            // If `C_DEBUGEN` and `VC_CORERESET` are still set, the SP will
+            // stay halted until power-on reset, or until a later recovery
+            // attempt succeeds.
+            ringbuf_entry!(Trace::RecoverSpFailed);
         }
     }
 
     /// Resets the SP and obtains a measurement, sending it to `attest`
     ///
-    /// Returns `Ok(())` if the SP was measured, `Err(())` if something went
-    /// wrong and existing measurements should be invalidated.
+    /// Returns `Ok(())` if the SP was measured and is now running the measured
+    /// image.
+    ///
+    /// On `Err`, the measurement log has been invalidated and the SP has been
+    /// reset with debug disabled, and is running its firmware unmeasured.
+    fn reset_and_measure_sp(&mut self) -> Result<(), ()> {
+        let result = self.measure_and_record_sp().and_then(|()| {
+            self.end_debug()
+                .map_err(|()| ringbuf_entry!(Trace::EndDebugFailed))
+        });
+        if result.is_err() {
+            // Invalidate *before* letting the SP run, in case ONLY `end_debug`
+            // failed and a new measurement was written
+            self.invalidate_sp_measurement();
+            self.recover_sp();
+        }
+        result
+    }
+
+    /// Measures the SP and records the measurement in `attest`.
+    ///
+    /// On `Ok`, the SP is halted at the reset vector of the image that was
+    /// measured, with the measurement token written. The caller must still
+    /// call `end_debug` to resume.
+    ///
+    /// On `Err`, the SP may be in any state, and the caller must call
+    /// `recover_sp` to reset it into its firmware.
     ///
     /// This is a very long function but it turns out to be easier to review
     /// the logic vs breaking it up into smaller functions
-    fn reset_and_measure_sp(&mut self) -> Result<(), ()> {
+    fn measure_and_record_sp(&mut self) -> Result<(), ()> {
         // SP firmware may have run before the first halt, using settings that
         // it changed back before we could check them.  Reset again, so that we
         // measure an SP that started from settings we have checked.
@@ -2234,7 +2271,7 @@ impl ServerImpl {
             measurement_token::SP_ADDR as u32,
             measurement_token::VALID,
         )
-        .map_err(|e| self.clear_debug_and_reset(Trace::TokenWriteFail(e)))?;
+        .map_err(|e| ringbuf_entry!(Trace::TokenWriteFail(e)))?;
 
         // We have successfully reset and started the SP. It is now safe to
         // record the measurement in the attest task. We need to record
@@ -2243,19 +2280,9 @@ impl ServerImpl {
         // no measurmement.
         self.attest
             .reset_and_record(HashAlgorithm::Sha3_256, &digest)
-            .map_err(|_| {
-                self.clear_debug_and_reset(Trace::RecordMeasurementFailed)
-            })?;
+            .map_err(|_| ringbuf_entry!(Trace::RecordMeasurementFailed))?;
 
         ringbuf_entry!(Trace::RecordedMeasurement);
-        self.end_debug().map_err(|_| {
-            // Be extra cautious and treat our measurement as invalid
-            self.invalidate_sp_measurement();
-            // Our usual cleanup function `clear_debug_and_reset` also
-            // calls `end_debug` so there's not much more clean up we
-            // can really do here.
-            ringbuf_entry!(Trace::EndDebugFailed);
-        })?;
         Ok(())
     }
 }
