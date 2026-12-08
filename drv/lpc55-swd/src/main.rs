@@ -213,6 +213,9 @@ enum Trace {
         addr: u32,
         data: u32,
     },
+    DwtCatchHit {
+        comparator: u8,
+    },
     UnexpectedHalt {
         vtor: u32,
         pc: u32,
@@ -420,17 +423,6 @@ impl DwtRange {
         assert!(base & ((1 << mask_bits) - 1) == 0);
         Self { base, mask_bits }
     }
-}
-
-/// Check kinds used for [`check_dwt_catch()`]. See that function for more
-/// details on usage.
-#[derive(Copy, Clone, PartialEq)]
-enum DwtCatchCheck {
-    /// ONLY checks that the given DWT watchpoint is configured and armed.
-    Armed,
-    /// Checks that the given DWT watchpoint is configured, armed, and has NOT
-    /// been matched.
-    ArmedNotMatched,
 }
 
 #[derive(Copy, Clone, PartialEq)]
@@ -1838,15 +1830,20 @@ impl ServerImpl {
         // Typical wait looks to be 5ms.
         self.wait_for_sp_halt(WAIT_FOR_HALT_MS)?;
 
+        // Ensure that DWT's program counter watchpoints are still configured
+        // and armed, AND that they were never hit, which would signal an image
+        // that attempted to dodge our VCATCH halt.
+        //
+        // This comes before the halt reason check to give a more specific
+        // trace error.
+        if let Some(comparator) = self.check_dwt_catch()? {
+            return Err(Trace::DwtCatchHit { comparator });
+        }
+
         // Check that RESET was caught; if we halted for some other
         // reason (or can't read DFSR), then that's a bad sign.
         self.check_halt_reason(Dfsr::VCATCH)?;
         self.check_debug_state()?;
-
-        // Ensure that DWT's program counter watchpoints are still configured
-        // and armed, AND that they were never hit, which would signal an image
-        // that attempted to dodge our VCATCH halt.
-        self.check_dwt_catch(DwtCatchCheck::ArmedNotMatched)?;
 
         // Now that we know the system is halted by vcatch, disable DWT program
         // counter watchpoints, otherwise endoscope will immediately hit them.
@@ -1901,7 +1898,8 @@ impl ServerImpl {
 
         self.check_debug_state()?;
         self.check_dwt_comparators()?;
-        self.check_dwt_catch(DwtCatchCheck::Armed)?;
+        // Any dwt catch here is stale and can be ignored.
+        let _ = self.check_dwt_catch()?;
         self.check_halt_reason(Dfsr::empty())
     }
 
@@ -1923,32 +1921,11 @@ impl ServerImpl {
 
     /// Check all DWT comparators.
     ///
-    /// We always check that the comparators are still set to the address
-    /// ranges we expect, and that they are still armed. Calling
-    /// `check_dwt_catch` always clears the "matched" flag.
-    ///
-    /// Calling with `DwtCatchCheck::Armed` only asserts that the DWT
-    /// comparators are still configured/armed correctly (and clears a
-    /// potentially stale match flag).
-    ///
-    /// Calling with `DwtCatchCheck::ArmedNotMatched` ALSO asserts that the
-    /// match flag is NOT set, meaning we never actually hit a DWT watchpoint.
-    ///
-    /// We expect to call `check_dwt_catch(Armed)` before we release the CPU to
-    /// check the config and clear a stale flag, and then call
-    /// `check_dwt_catch(ArmedNotMatched)` AFTER the CPU should be halted, to
-    /// ensure that it halted as we expected, and not by hitting a defensive
-    /// DWT watchpoint.
-    fn check_dwt_catch(&mut self, check: DwtCatchCheck) -> Result<(), Trace> {
-        // This changes the mask we use when checking each comparator's
-        // `FUNCTION` field (which has the armed/matched flags).
-        let function_mask = match check {
-            DwtCatchCheck::Armed => dwt::FUNCTION_FUNCTION,
-            DwtCatchCheck::ArmedNotMatched => {
-                dwt::FUNCTION_FUNCTION | dwt::FUNCTION_MATCHED
-            }
-        };
-
+    /// Checks that every comparator is still set to its range from `DWT_CATCH`
+    /// and still armed, and returns the first comparator (if any) whose
+    /// "matched" flag was set. Reading clears any "matched" flags.
+    fn check_dwt_catch(&mut self) -> Result<Option<u8>, Trace> {
+        let mut matched = None;
         for (i, range) in DWT_CATCH.iter().enumerate() {
             // All comparators should still have the same base addr we set
             // them to watch
@@ -1964,15 +1941,18 @@ impl ServerImpl {
                 mask: dwt::MASK_MASK,
                 expected: range.mask_bits,
             })?;
-            // All comparators should be armed, and match is either don't care
-            // or not matched
-            self.check_debug_reg(DebugRegCheck {
+            // All comparators should be armed. If there was a match, store it
+            // to be returned.
+            let function = self.check_debug_reg(DebugRegCheck {
                 addr: dwt::FUNCTION[i],
-                mask: function_mask,
+                mask: dwt::FUNCTION_FUNCTION,
                 expected: dwt::FUNCTION_PC_MATCH,
             })?;
+            if function & dwt::FUNCTION_MATCHED != 0 {
+                matched = matched.or(Some(i as u8));
+            }
         }
-        Ok(())
+        Ok(matched)
     }
 
     /// Attempt to disarm the catch-all comparators.
@@ -1994,8 +1974,7 @@ impl ServerImpl {
         result
     }
 
-    /// Reads back what `clear_debug_state` wrote, except to the DWT, which
-    /// cannot act until the core runs and is checked at the halt
+    /// Reads back non-DWT registers written by `clear_debug_state`
     fn check_debug_state(&mut self) -> Result<(), Trace> {
         self.check_debug_reg(DebugRegCheck {
             addr: Demcr::ADDRESS,
@@ -2035,7 +2014,7 @@ impl ServerImpl {
         Ok(())
     }
 
-    fn check_debug_reg(&mut self, s: DebugRegCheck) -> Result<(), Trace> {
+    fn check_debug_reg(&mut self, s: DebugRegCheck) -> Result<u32, Trace> {
         let DebugRegCheck {
             addr,
             mask,
@@ -2047,7 +2026,7 @@ impl ServerImpl {
         if data & mask != expected {
             return Err(Trace::UnexpectedDebugState { addr, data });
         }
-        Ok(())
+        Ok(data)
     }
 
     /// Checks that `DFSR` shows `expected` and no other debug event, then
