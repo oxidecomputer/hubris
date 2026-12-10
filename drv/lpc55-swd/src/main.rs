@@ -849,6 +849,9 @@ impl NotificationHandler for ServerImpl {
                         let r = self.swap_sp_slot();
                         // r.is_err() is potential bad. See comment above.
                         ringbuf_entry!(Trace::WatchdogSwap(r));
+                        if r.is_err() {
+                            self.recover_sp();
+                        }
                         // Force next user to re-initialize the SWD interface.
                         self.next_use_must_setup_swd();
                     }
@@ -1449,7 +1452,8 @@ impl ServerImpl {
         // doing the swap seems to make the problem not occur.
         //
         // We don't check the error here in case the CPU is somehow really
-        // wedged and we can't actually halt.
+        // wedged and we can't actually halt. We reset the SP at
+        // tne end of the function to hopefully have recovered.
         let _ = self.do_halt();
         // All registers and constants are within the FLASH peripheral block, so
         // I'm going to skip prefixing everything with `FLASH_`.
