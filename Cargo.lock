@@ -6982,6 +6982,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "task-temperance-gateway"
+version = "0.1.0"
+dependencies = [
+ "build-util",
+ "drv-user-leds-api",
+ "postcard-schema",
+ "serde",
+ "static-cell",
+ "task-net-api",
+ "temperance",
+ "temperance-ipc",
+ "temperance-net",
+ "userlib",
+]
+
+[[package]]
 name = "task-template"
 version = "0.1.0"
 dependencies = [

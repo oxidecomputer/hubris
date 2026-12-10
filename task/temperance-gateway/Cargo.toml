@@ -1,0 +1,30 @@
+[package]
+name = "task-temperance-gateway"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+vlan = ["task-net-api/vlan"]
+
+[dependencies]
+drv-user-leds-api = { path = "../../drv/user-leds-api", features = ["temperance"] }
+postcard-schema.workspace = true
+serde.workspace = true
+static-cell = { path = "../../lib/static-cell" }
+task-net-api = { path = "../net-api" }
+temperance.workspace = true
+temperance-ipc = { path = "../../lib/temperance-ipc" }
+temperance-net = { path = "../../lib/temperance-net" }
+userlib = { path = "../../sys/userlib", features = ["panic-messages"] }
+
+[build-dependencies]
+build-util = { path = "../../build/util" }
+
+[[bin]]
+name = "task-temperance-gateway"
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true

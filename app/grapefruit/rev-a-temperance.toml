@@ -18,3 +18,22 @@ features = ["temperance"]
 
 [tasks.control_plane_agent]
 features = ["temperance-user-leds"]
+
+# robo: Serves `gateway` over UDP, and forwards `user_leds_rpc` to user_leds.
+[tasks.temperance_gateway]
+name = "task-temperance-gateway"
+features = ["vlan"]
+priority = 7
+max-sizes = {flash = 16384, ram = 4096}
+stacksize = 1024
+start = true
+task-slots = ["net", "user_leds"]
+notifications = ["socket"]
+
+# robo: Port picked for this demo image; not assigned in oana.
+[config.net.sockets.temperance]
+kind = "udp"
+owner = {name = "temperance_gateway", notification = "socket"}
+port = 11115
+tx = { packets = 3, bytes = 64 }
+rx = { packets = 3, bytes = 64 }
