@@ -30,10 +30,11 @@ start = true
 task-slots = ["net", "user_leds"]
 notifications = ["socket"]
 
-# robo: Port picked for this demo image; not assigned in oana.
+# robo: Port picked for this demo image; not assigned in oana. 11115 is
+# hiffy's socket in base.toml.
 [config.net.sockets.temperance]
 kind = "udp"
 owner = {name = "temperance_gateway", notification = "socket"}
-port = 11115
+port = 11116
 tx = { packets = 3, bytes = 64 }
 rx = { packets = 3, bytes = 64 }
