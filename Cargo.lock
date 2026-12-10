@@ -4973,7 +4973,7 @@ checksum = "31c06aac7a4bc7cc3c5d5cc33007d9cf256215ded84b4ebffc05fd26d97dff3c"
 dependencies = [
  "proc-macro2",
  "quote",
- "syn 2.0.106",
+ "syn 3.0.9",
 ]
 
 [[package]]
@@ -7133,9 +7133,9 @@ dependencies = [
 
 [[package]]
 name = "temperance"
-version = "3.0.0-rc.0"
+version = "3.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "485b23f171646122404d5547e3b679ce32f73a8d9ae3427e6762b591fb2dbb65"
+checksum = "c0dec7903af706cd4492c265be675546781716fc9f469627c049183f073acbe1"
 dependencies = [
  "postcard 2.0.0-rc.2",
  "postcard-schema",
@@ -7156,9 +7156,9 @@ dependencies = [
 
 [[package]]
 name = "temperance-udp"
-version = "3.0.0-rc.0"
+version = "3.0.0-rc.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "b4a2cc2d6efc6ec73cde50112803ac6f4e55a2e23c784e499abf7eb193e5ff84"
+checksum = "fb63de49d6ed0d1b2e7810ed79c6cafd3dd805e33c6727ddec5b85fab9cc8542"
 dependencies = [
  "temperance",
 ]
