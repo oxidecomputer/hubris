@@ -129,3 +129,32 @@ pub const fn decode_operation(op: u32) -> Option<u16> {
     }
     Some(flags)
 }
+
+/// TODO: Add docs
+#[doc(hidden)]
+pub mod __private {
+    pub use temperance;
+}
+
+/// robo: Records the names and schemas of all methods of a `temperance`
+/// interface served over IPC, for debuggers.
+///
+/// robo: Like `temperance_net::expose_interface!`, this places the postcard
+/// encoding of a [`temperance::flat::FlatInterface`] in a section that is not
+/// loaded, here `.temperance_ipc_schema`, so tools like `humility` can tell IPC
+/// interfaces apart from network ones.
+#[macro_export]
+macro_rules! expose_interface {
+    ($($segment:ident)::+) => {
+        // TODO(robo): Mach-O needs a "segment,section" name; skipped on Apple
+        // hosts for now.
+        #[cfg(not(target_vendor = "apple"))]
+        const _: () = {
+            $crate::__private::temperance::flat_interface! {
+                #[used]
+                #[unsafe(link_section = ".temperance_ipc_schema")]
+                static TEMPERANCE_IPC_SCHEMA: [u8; _] = bytes($($segment)::+);
+            }
+        };
+    };
+}
