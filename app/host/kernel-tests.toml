@@ -1,0 +1,61 @@
+# The kernel test suite under the host kernel, via `cargo xtask host-run`.
+# `driver` stands in for humility and hiffy and runs each declared test case.
+#
+# Run with `-- --realtime --timeout <ms>`: some cases busy-wait on the
+# clock, and unlike `--stop-at`, `--timeout` fails a hung or deadlocked run.
+
+name = "tests-host"
+target = "host"
+board = "host"
+chip = "../../chips/host"
+stacksize = 2048
+
+[kernel]
+name = "host-demo"
+requires = {flash = 0, ram = 0}
+
+[tasks.runner]
+name = "test-runner"
+priority = 0
+max-sizes = {flash = 0, ram = 0}
+start = true
+
+[tasks.suite]
+name = "test-suite"
+priority = 2
+max-sizes = {flash = 0, ram = 0}
+start = true
+task-slots = ["assist", "idol", "suite", "runner"]
+notifications = ["test-irq"]
+
+# This block is used to test the task_config macro
+[tasks.suite.config]
+foo = '"Hello, world"'
+bar = 42
+baz = [1, 2, 3, 4]
+tup = [[1, true], [2, true], [3, false]]
+
+[tasks.assist]
+name = "test-assist"
+priority = 1
+max-sizes = {flash = 0, ram = 0}
+start = true
+
+[tasks.idol]
+name = "test-idol-server"
+priority = 1
+max-sizes = {flash = 0, ram = 0}
+start = true
+
+[tasks.driver]
+name = "test-driver"
+priority = 3
+max-sizes = {flash = 0, ram = 0}
+start = true
+task-slots = ["suite", "runner"]
+
+[tasks.idle]
+name = "task-idle"
+priority = 4
+max-sizes = {flash = 0, ram = 0}
+start = true

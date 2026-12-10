@@ -26,8 +26,12 @@ include!(concat!(env!("OUT_DIR"), "/host_tasks.rs"));
 #[clap(about = "Host-Run Kernel")]
 struct Args {
     /// Stop after this many milliseconds of execution
-    #[clap(long, value_name = "TICKS")]
+    #[clap(long, value_name = "TICKS", conflicts_with = "timeout")]
     stop_at: Option<u64>,
+    /// Fail after this many milliseconds of execution. Unlike `--stop-at`,
+    /// reaching it exits non-zero. Can be used to catch hung tests.
+    #[clap(long, value_name = "TICKS")]
+    timeout: Option<u64>,
     /// Setting 'realtime' causes the kernel to pause in the idle task for the
     /// required amount of time, instead of "fast forwarding" time.
     #[clap(long)]
@@ -59,10 +63,20 @@ pub(crate) enum TraceFilter {
     Tasks(HashSet<usize>),
 }
 
+/// Alles hat ein Ende, nur die Wurst hat zwei.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum EndTimePolicy {
+    /// Stop successfully (`--stop-at`).
+    StopAt,
+    /// Fail with a non-zero exit status (`--timeout`).
+    Timeout,
+}
+
 /// Post-processed version of [`Args`], stored after parsing CLI args once.
 pub(crate) struct HostOptions {
-    /// Stop after this many milliseconds of execution
-    pub stop_at: Option<u64>,
+    /// End the run after this many milliseconds of execution. Also stores what
+    /// the exit code is when the end is reached. See `--stop-at`/`--timeout`.
+    pub end_time: Option<(u64, EndTimePolicy)>,
     /// Setting 'realtime' causes the kernel to pause in the idle task for the
     /// required amount of time, instead of "fast forwarding" time.
     pub realtime: bool,
@@ -113,8 +127,17 @@ static OPTIONS: LazyLock<HostOptions> = LazyLock::new(|| {
         }
     });
 
+    let end_time = match (args.stop_at, args.timeout) {
+        (Some(t), None) => Some((t, EndTimePolicy::StopAt)),
+        (None, Some(t)) => Some((t, EndTimePolicy::Timeout)),
+        (None, None) => None,
+        (Some(_), Some(_)) => {
+            unreachable!("clap rejects --stop-at with --timeout")
+        }
+    };
+
     HostOptions {
-        stop_at: args.stop_at,
+        end_time,
         realtime: args.realtime,
         trace,
         task_dir,

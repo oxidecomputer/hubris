@@ -73,7 +73,7 @@ impl DiceMfg for SelfMfg<'_> {
     fn run(self) -> DiceMfgState {
         let mut cert_sn: CertSerialNumber = Default::default();
         let platform_id =
-            PlatformId::try_from("0XV2:012-3456789:ABC:DEFGHJKLMNP")
+            PlatformId::try_from("0XV2:913-0000019:014:BRM01010001")
                 .unwrap_lite();
 
         let persistid_cert = PersistIdSelfCertBuilder::new(
