@@ -1,0 +1,24 @@
+[package]
+name = "temperance-ipc"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+leases = []
+# robo: Compile out the server's ringbuf and counters (for size comparisons).
+# Other ringbufs in the task are unaffected.
+no-trace = []
+
+[dependencies]
+counters = { path = "../counters", features = ["derive"] }
+temperance.workspace = true
+ringbuf = { path = "../ringbuf" }
+userlib = { path = "../../sys/userlib" }
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true
