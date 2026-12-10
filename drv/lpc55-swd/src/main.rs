@@ -332,7 +332,12 @@ const WAIT_FOR_HALT_MS: u64 = 500;
 
 // How many times to repeat a transfer that the SP is not ready for. We talk to
 // the SP while holding it in reset, so we must give up at some point.
-const MAX_RETRIES: u32 = 2000;
+//
+// In practice, the only time we ever see a retry has been a narrow window when
+// applying a bank swap to revert an SP update (when the SP watchdog running on
+// the RoT has not been cancelled).  This number has been tuned to allow that to
+// proceed.
+const MAX_RETRIES: u32 = 40_000;
 
 // Debug Interface from Armv7 Architecture Manual chapter C-1
 mod armv7debug;
@@ -844,6 +849,9 @@ impl NotificationHandler for ServerImpl {
                         let r = self.swap_sp_slot();
                         // r.is_err() is potential bad. See comment above.
                         ringbuf_entry!(Trace::WatchdogSwap(r));
+                        if r.is_err() {
+                            self.recover_sp();
+                        }
                         // Force next user to re-initialize the SWD interface.
                         self.next_use_must_setup_swd();
                     }
@@ -1438,6 +1446,15 @@ impl ServerImpl {
 
     /// Swaps the currently-active SP slot
     fn swap_sp_slot(&mut self) -> Result<(), Ack> {
+        // We've seen issues where reading `OPTSR_CUR` may return `WAIT`
+        // for a number of cycles. We don't have a good explanation for
+        // what conditions cause this to happen but halting the CPU before
+        // doing the swap seems to make the problem not occur.
+        //
+        // We don't check the error here in case the CPU is somehow really
+        // wedged and we can't actually halt. We reset the SP at
+        // tne end of the function to hopefully have recovered.
+        let _ = self.do_halt();
         // All registers and constants are within the FLASH peripheral block, so
         // I'm going to skip prefixing everything with `FLASH_`.
 
