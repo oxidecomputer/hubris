@@ -333,9 +333,10 @@ const WAIT_FOR_HALT_MS: u64 = 500;
 // How many times to repeat a transfer that the SP is not ready for. We talk to
 // the SP while holding it in reset, so we must give up at some point.
 //
-// In practice the only time we ever see a retry has been a narrow
-// window when applying a bank swap after an SP update that does not turn
-// off the watchdog. This number has been tuned to allow that to proceed.
+// In practice, the only time we ever see a retry has been a narrow window when
+// applying a bank swap to revert an SP update (when the SP watchdog running on
+// the RoT has not been cancelled).  This number has been tuned to allow that to
+// proceed.
 const MAX_RETRIES: u32 = 40_000;
 
 // Debug Interface from Armv7 Architecture Manual chapter C-1
