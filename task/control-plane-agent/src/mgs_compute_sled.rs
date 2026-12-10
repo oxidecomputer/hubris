@@ -10,6 +10,7 @@ use crate::{
 use core::time::Duration;
 use drv_cpu_seq_api::Sequencer;
 use drv_stm32h7_usart::Usart;
+#[cfg(not(feature = "temperance-user-leds"))]
 use drv_user_leds_api::UserLeds;
 use gateway_messages::sp_impl::{
     BoundsChecked, DeviceDescription, Sender, SpHandler,
@@ -36,6 +37,8 @@ use task_control_plane_agent_api::{
     UartClient,
 };
 use task_net_api::{Address, MacAddress, UdpMetadata, VLanId};
+#[cfg(feature = "temperance-user-leds")]
+use tp_user_leds::UserLeds;
 use userlib::{FromPrimitive, UnwrapLite, sys_get_timer, sys_irq_control};
 
 // We're included under a special `path` cfg from main.rs, which confuses rustc
@@ -1665,6 +1668,46 @@ impl<T, const N: usize> DequeExt for Deque<T, N> {
     fn drain_front(&mut self, n: usize) {
         for _ in 0..n {
             self.pop_front().unwrap_lite();
+        }
+    }
+}
+
+/// robo: A temperance client for user_leds, with the same methods as the idol
+/// `UserLeds` client that `MgsHandler` uses.
+#[cfg(feature = "temperance-user-leds")]
+mod tp_user_leds {
+    use drv_user_leds_api::{
+        LedError,
+        user_leds_rpc::{self, Client as _},
+    };
+    use static_cell::ClaimOnceCell;
+    use temperance::autobuffer;
+    use temperance_ipc::IpcClient;
+    use userlib::{TaskId, UnwrapLite};
+
+    autobuffer!(Bufs, user_leds_rpc);
+
+    static BUFS: ClaimOnceCell<Bufs> = ClaimOnceCell::new(Bufs::new());
+
+    pub(crate) struct UserLeds(IpcClient<Bufs>);
+
+    impl From<TaskId> for UserLeds {
+        fn from(task: TaskId) -> Self {
+            Self(IpcClient::new(task, BUFS.claim()))
+        }
+    }
+
+    impl UserLeds {
+        pub(crate) fn led_on(&mut self, led: u32) -> Result<(), LedError> {
+            self.0.led_on(&led).unwrap_lite().body
+        }
+
+        pub(crate) fn led_off(&mut self, led: u32) -> Result<(), LedError> {
+            self.0.led_off(&led).unwrap_lite().body
+        }
+
+        pub(crate) fn led_blink(&mut self, led: u32) -> Result<(), LedError> {
+            self.0.led_blink(&led).unwrap_lite().body
         }
     }
 }

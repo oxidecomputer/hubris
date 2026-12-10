@@ -11,6 +11,9 @@ zerocopy-derive = { workspace = true }
 counters = { path = "../../lib/counters" }
 derive-idol-err = { path = "../../lib/derive-idol-err" }
 userlib = { path = "../../sys/userlib" }
+postcard-schema = { workspace = true, optional = true }
+serde = { workspace = true, optional = true }
+temperance = { workspace = true, optional = true }
 
 # This section is here to discourage RLS/rust-analyzer from doing test builds,
 # since test builds don't work for cross compilation.
@@ -18,6 +21,10 @@ userlib = { path = "../../sys/userlib" }
 test = false
 doctest = false
 bench = false
+
+[features]
+# robo: Also define the temperance version of the UserLeds interface.
+temperance = ["dep:temperance", "dep:postcard-schema", "dep:serde"]
 
 [build-dependencies]
 idol = { workspace = true }

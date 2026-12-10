@@ -1,4 +1,5 @@
-# TODO: Add comment
+# robo: rev-a with a temperance demo server, and user_leds served over
+# temperance instead of idol, with control_plane_agent as its client.
 name = "grapefruit-temperance-a"
 board = "grapefruit-a"
 inherit = "rev-a.toml"
@@ -11,3 +12,9 @@ max-sizes = {flash = 16384, ram = 4096}
 stacksize = 1024
 start = true
 notifications = ["timer"]
+
+[tasks.user_leds]
+features = ["temperance"]
+
+[tasks.control_plane_agent]
+features = ["temperance-user-leds"]

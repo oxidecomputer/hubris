@@ -18,6 +18,9 @@ drv-stm32xx-sys-api = { path = "../stm32xx-sys-api", optional = true }
 drv-user-leds-api.path = "../user-leds-api"
 userlib.path = "../../sys/userlib"
 task-config.path = "../../lib/task-config"
+static-cell = { path = "../../lib/static-cell", optional = true }
+temperance = { workspace = true, optional = true }
+temperance-ipc = { path = "../../lib/temperance-ipc", optional = true }
 
 [build-dependencies]
 build-util.path = "../../build/util"
@@ -29,6 +32,13 @@ stm32h7 = ["drv-stm32xx-sys-api/family-stm32h7"]
 lpc55 = ["lpc55-pac", "drv-lpc55-gpio-api"]
 panic-messages = ["userlib/panic-messages"]
 no-ipc-counters = ["idol/no-counters"]
+# robo: Serve the temperance version of the interface instead of the idol one.
+temperance = [
+    "drv-user-leds-api/temperance",
+    "dep:static-cell",
+    "dep:temperance",
+    "dep:temperance-ipc",
+]
 
 # This section is here to discourage RLS/rust-analyzer from doing test builds,
 # since test builds don't work for cross compilation.

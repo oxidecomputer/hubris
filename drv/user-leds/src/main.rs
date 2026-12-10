@@ -36,10 +36,14 @@
 #![no_std]
 #![no_main]
 
+#[cfg(not(feature = "temperance"))]
 use drv_user_leds_api::LedError;
 use enum_map::EnumMap;
+#[cfg(not(feature = "temperance"))]
 use idol_runtime::RequestError;
-use userlib::{FromPrimitive, RecvMessage, set_timer_relative};
+use userlib::set_timer_relative;
+#[cfg(not(feature = "temperance"))]
+use userlib::{FromPrimitive, RecvMessage};
 
 pub mod bsp;
 use bsp::{Bsp, BspImpl};
@@ -56,6 +60,7 @@ struct ServerImpl<B: Bsp> {
     blinking: EnumMap<B::Led, bool>,
 }
 
+#[cfg(not(feature = "temperance"))]
 impl<B: Bsp> idl::InOrderUserLedsImpl for ServerImpl<B> {
     fn led_on(
         &mut self,
@@ -106,6 +111,7 @@ impl<B: Bsp> idl::InOrderUserLedsImpl for ServerImpl<B> {
     }
 }
 
+#[cfg(not(feature = "temperance"))]
 impl<B: Bsp> idol_runtime::NotificationHandler for ServerImpl<B> {
     fn current_notification_mask(&self) -> u32 {
         notifications::TIMER_MASK
@@ -133,6 +139,7 @@ fn main() -> ! {
     bsp.enable_led_pins();
 
     // Handle messages.
+    #[cfg(not(feature = "temperance"))]
     let mut incoming = [0u8; idl::INCOMING_SIZE];
     let mut blinking: EnumMap<<BspImpl as Bsp>::Led, bool> = Default::default();
     if let Some(config) = TASK_CONFIG {
@@ -144,11 +151,111 @@ fn main() -> ! {
         }
     }
     let mut server: ServerImpl<BspImpl> = ServerImpl { blinking, bsp };
+    #[cfg(not(feature = "temperance"))]
     loop {
         idol_runtime::dispatch(&mut incoming, &mut server);
     }
+    #[cfg(feature = "temperance")]
+    tp::serve(&mut server);
 }
 
+/// robo: The temperance version of the UserLeds server, enabled by the
+/// `temperance` feature in place of the idol one.
+#[cfg(feature = "temperance")]
+mod tp {
+    use super::{BLINK_INTERVAL, Bsp, ServerImpl, notifications};
+    use drv_user_leds_api::{LedError, user_leds_rpc};
+    use static_cell::ClaimOnceCell;
+    use temperance::{Request, autobuffer};
+    use temperance_ipc::{IpcBackend, IpcServer};
+    use userlib::{FromPrimitive, set_timer_relative};
+
+    autobuffer!(Bufs, user_leds_rpc);
+
+    temperance_ipc::expose_interface!(user_leds_rpc);
+
+    static BUFS: ClaimOnceCell<Bufs> = ClaimOnceCell::new(Bufs::new());
+
+    pub(super) fn serve<B: Bsp>(server: &mut ServerImpl<B>) -> ! {
+        let mut backend = IpcBackend::new(
+            IpcServer::new(notifications::TIMER_MASK),
+            BUFS.claim(),
+        );
+        backend.serve_forever(
+            server,
+            user_leds_rpc::Server::serve_one,
+            |s, bits| {
+                if bits & notifications::TIMER_MASK != 0 {
+                    let mut any_blinking = false;
+                    for (led, blinking) in &s.blinking {
+                        if *blinking {
+                            any_blinking = true;
+                            s.bsp.led_toggle(led);
+                        }
+                    }
+                    if any_blinking {
+                        set_timer_relative(
+                            BLINK_INTERVAL,
+                            notifications::TIMER_MASK,
+                        );
+                    }
+                }
+            },
+        )
+    }
+
+    impl<B: Bsp> user_leds_rpc::Server for ServerImpl<B> {
+        fn led_on<'rqst>(
+            &mut self,
+            rqst: Request<'_, u32>,
+        ) -> Result<(), LedError> {
+            let led =
+                B::Led::from_u32(*rqst.body).ok_or(LedError::NotPresent)?;
+            self.blinking[led] = false;
+            self.bsp.led_on(led);
+            Ok(())
+        }
+
+        fn led_off<'rqst>(
+            &mut self,
+            rqst: Request<'_, u32>,
+        ) -> Result<(), LedError> {
+            let led =
+                B::Led::from_u32(*rqst.body).ok_or(LedError::NotPresent)?;
+            self.blinking[led] = false;
+            self.bsp.led_off(led);
+            Ok(())
+        }
+
+        fn led_toggle<'rqst>(
+            &mut self,
+            rqst: Request<'_, u32>,
+        ) -> Result<(), LedError> {
+            let led =
+                B::Led::from_u32(*rqst.body).ok_or(LedError::NotPresent)?;
+            self.blinking[led] = false;
+            self.bsp.led_toggle(led);
+            Ok(())
+        }
+
+        fn led_blink<'rqst>(
+            &mut self,
+            rqst: Request<'_, u32>,
+        ) -> Result<(), LedError> {
+            let led =
+                B::Led::from_u32(*rqst.body).ok_or(LedError::NotPresent)?;
+            let any_blinking = self.blinking.values().any(|b| *b);
+            self.blinking[led] = true;
+
+            if !any_blinking {
+                set_timer_relative(BLINK_INTERVAL, notifications::TIMER_MASK);
+            }
+            Ok(())
+        }
+    }
+}
+
+#[cfg(not(feature = "temperance"))]
 mod idl {
     use super::LedError;
 

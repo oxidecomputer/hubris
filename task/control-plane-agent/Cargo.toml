@@ -55,6 +55,8 @@ tlvc = { workspace = true }
 update-buffer = { path = "../../lib/update-buffer" }
 userlib = { path = "../../sys/userlib", features = ["panic-messages"] }
 static-cell = { path = "../../lib/static-cell" }
+temperance = { workspace = true, optional = true }
+temperance-ipc = { path = "../../lib/temperance-ipc", optional = true }
 
 [build-dependencies]
 anyhow = { workspace = true }
@@ -81,6 +83,13 @@ usart1 = []
 usart1-gimletlet = []
 baud_rate_3M = []
 auxflash = ["drv-auxflash-api"]
+# robo: Talk to user_leds over temperance instead of idol (compute sleds only).
+temperance-user-leds = [
+    "compute-sled",
+    "drv-user-leds-api/temperance",
+    "dep:temperance",
+    "dep:temperance-ipc",
+]
 
 [[bin]]
 name = "task-control-plane-agent"

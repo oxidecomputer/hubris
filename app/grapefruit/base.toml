@@ -102,7 +102,9 @@ notifications = ["i2c1-irq", "i2c2-irq", "i2c3-irq", "i2c4-irq"]
 name = "drv-user-leds"
 features = ["stm32h7"]
 priority = 5
-max-sizes = {flash = 2048, ram = 1024}
+# robo: Sized for rev-a-temperance, which serves over temperance (2752 bytes of
+# flash, 1280 of RAM); images can't override an inline max-sizes table.
+max-sizes = {flash = 4096, ram = 2048}
 start = true
 task-slots = ["sys"]
 notifications = ["timer"]
