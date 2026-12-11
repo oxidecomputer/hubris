@@ -166,7 +166,13 @@ fn step() {
             finish!("every task is blocked and no timer is pending");
         };
         // Is idle, wait for the next deadline
+        //
+        // Charge the kernel's work so far to the kernel, and the wait to the
+        // idle task, as the idle task would run on hardware.
+        crate::ptime::account_kernel();
         idle_wait(deadline);
+        // Safety: as in `current_task_index`.
+        unsafe { (*current).account_active_time() };
     }
 
     // Re-read the current task index in case the currently selected task
@@ -178,6 +184,7 @@ fn step() {
     // Process timers
     let now = Host::now();
     crate::profiling::event_timer_isr_enter();
+    crate::ptime::timekeep();
     with_task_table(|tasks| {
         if task::process_timers(tasks, now) != task::NextTask::Same {
             let next = task::select(index, tasks);
@@ -224,6 +231,10 @@ fn task_step(current: *mut Task, index: usize) {
                 call.rets
             );
         });
+
+        // Charge the kernel's work since the last syscall to the kernel, so
+        // that only the round trip below is charged to the task.
+        crate::ptime::account_kernel();
 
         // Schedule into the task, giving it the response if there is one.
         proc.resume(index, finished_call)
@@ -296,12 +307,15 @@ fn task_step(current: *mut Task, index: usize) {
             // the current task is dead, and that it's time to switch to the
             // next reasonable task.
 
+            // Safety: as in `current_task_index`.
+            unsafe { (*current).account_active_time() };
             with_task_table(|tasks| {
                 let _ = task::force_fault(tasks, index, fault);
                 let next = task::select(index, tasks);
                 // Safety: `next` is in the task table.
                 unsafe { next.switch_to() }
             });
+            crate::ptime::account_kernel();
         }
     }
 }
@@ -368,6 +382,23 @@ fn deliver_pending_irqs() -> bool {
     crate::profiling::event_isr_exit();
     switched
 }
+
+/////////////////////////////////////////////////////////////////////////////
+// Precision time
+
+/// The host's precision timer, for `start_kernel_with_ptime`: nanoseconds of
+/// wall-clock time since the kernel started, in both virtual and real-time
+/// modes.
+#[cfg(feature = "ptime")]
+pub static PTIME_VTABLE: crate::ptime::PTimeVTable =
+    crate::ptime::PTimeVTable {
+        now: || crate::ptime::Instant(START.elapsed().as_nanos() as u64),
+        // timekeep doesn't need to do anything, `as_nanos()` is already 64
+        // bits wide, we shouldn't run the simulator longer than 500 years
+        // or so.
+        timekeep: || {},
+        tickrate: || 1_000_000_000,
+    };
 
 /////////////////////////////////////////////////////////////////////////////
 // Implementation of `kern::arch::Arch`

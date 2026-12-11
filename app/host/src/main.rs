@@ -6,5 +6,10 @@
 
 fn main() -> ! {
     // There is no hardware tick to divide; time is only an illusion.
-    unsafe { kern::startup::start_kernel(0) }
+    unsafe {
+        kern::startup::start_kernel_with_ptime(
+            0,
+            &kern::arch::host::PTIME_VTABLE,
+        )
+    }
 }
