@@ -116,7 +116,9 @@ cfg_select! {
 // compiler that they are "exposed", and may be written (spookily) outside the
 // scope of Rust itself. The aim is to prevent the optimizer from *assuming* the
 // contents of these buffers will remain unchanged between accesses, as they
-// will be written directly by the debugger.
+// will be written directly by the debugger. We also mark them `#[used]`,
+// because "no mangle" does not preserve them through the linker: the test
+// suite doesn't use `HIFFY_DATA`, and Humility refuses to run without it.
 //
 // Below, we use atomic ordering (e.g. Acquire and Release) to inhibit
 // compile- and run-time re-ordering around the explicit sequencing performed
@@ -159,25 +161,34 @@ cfg_select! {
 // │ ┌──────────┐                                                                    │
 // └─┤ Humility ├────────────────────────────────────────────────────────────────────┘
 //   └──────────┘
+#[used]
 #[unsafe(no_mangle)]
 pub static mut HIFFY_TEXT: [u8; HIFFY_TEXT_SIZE] = [0; HIFFY_TEXT_SIZE];
+#[used]
 #[unsafe(no_mangle)]
 pub static mut HIFFY_DATA: [u8; HIFFY_DATA_SIZE] = [0; HIFFY_DATA_SIZE];
+#[used]
 #[unsafe(no_mangle)]
 pub static mut HIFFY_RSTACK: [u8; HIFFY_RSTACK_SIZE] = [0; HIFFY_RSTACK_SIZE];
 
+#[used]
 pub static HIFFY_SCRATCH: StaticCell<[u8; HIFFY_SCRATCH_SIZE]> =
     StaticCell::new([0; HIFFY_SCRATCH_SIZE]);
 
+#[used]
 #[unsafe(no_mangle)]
 pub static HIFFY_REQUESTS: AtomicU32 = AtomicU32::new(0);
+#[used]
 #[unsafe(no_mangle)]
 pub static HIFFY_ERRORS: AtomicU32 = AtomicU32::new(0);
+#[used]
 #[unsafe(no_mangle)]
 pub static HIFFY_KICK: AtomicU32 = AtomicU32::new(0);
+#[used]
 #[unsafe(no_mangle)]
 pub static HIFFY_READY: AtomicU32 = AtomicU32::new(0);
 
+#[used]
 #[unsafe(no_mangle)]
 pub static mut HIFFY_FAILURE: Option<Failure> = None;
 
