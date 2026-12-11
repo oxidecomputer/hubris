@@ -3662,6 +3662,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "hubris-ptime"
+version = "0.1.0"
+
+[[package]]
 name = "hubris-task-names"
 version = "0.1.0"
 dependencies = [
@@ -4012,6 +4016,7 @@ dependencies = [
  "clap 3.2.23",
  "cortex-m",
  "hostcall",
+ "hubris-ptime",
  "indexmap 1.9.1",
  "kerncore",
  "phash",

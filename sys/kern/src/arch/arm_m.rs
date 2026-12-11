@@ -1217,6 +1217,14 @@ static TICKS: [AtomicU32; 2] = {
 #[unsafe(no_mangle)]
 pub unsafe extern "C" fn SysTick() {
     crate::profiling::event_timer_isr_enter();
+    // We need to regularly poll the timekeeping abilities of the timer.
+    //
+    // Currently, this needs to be ~2x the range of a 32-bit 1MHz timer,
+    // which means once every half-hour or so. However, there is little
+    // penalty to doing it more often, so we call it roughly every
+    // millisecond for now, in case we decide to use a faster timer or
+    // a timer with a narrower bit-width than 32-bits.
+    crate::ptime::timekeep();
     with_task_table(|tasks| {
         // Load the time before this tick event.
         let t0 = TICKS[0].load(Ordering::Relaxed);
@@ -1360,7 +1368,10 @@ unsafe extern "C" fn pendsv_entry() {
     // Safety: we're dereferencing the current task pointer, which we're
     // trusting the rest of this module to maintain correctly.
     let current = unsafe {
-        let current = &*current;
+        let current = &mut *current;
+        // On entry to pendsv, account the time since last timekeeping
+        // to the current task, in case we swap away to a new task.
+        current.account_active_time();
         usize::from(current.descriptor().index)
     };
 
@@ -1372,6 +1383,7 @@ unsafe extern "C" fn pendsv_entry() {
             next.switch_to();
         }
     });
+    crate::ptime::account_kernel();
     crate::profiling::event_secondary_syscall_exit();
 }
 
@@ -1695,6 +1707,14 @@ unsafe extern "C" fn handle_fault(task: *mut task::Task) {
     // ARMv6-M, to reduce complexity, does not distinguish fault causes.
     let fault = FaultInfo::InvalidOperation(0);
 
+    // If we are swapping away from a task, account the remaining time
+    // to it, less for this task's sake, but more so we don't mis-account
+    // this to the next task.
+    //
+    // Safety: as above, `task` is valid, and the reference is dropped before
+    // we take the task table.
+    unsafe { (*task).account_active_time() };
+
     // We are now going to force a fault on our current task and directly
     // switch to a task to run.
     with_task_table(|tasks| {
@@ -1714,6 +1734,7 @@ unsafe extern "C" fn handle_fault(task: *mut task::Task) {
             next.switch_to();
         }
     });
+    crate::ptime::account_kernel();
 }
 
 /// Common implementation of fault handling.
@@ -1904,6 +1925,14 @@ unsafe extern "C" fn handle_fault(
         arch::asm!("vstm {0}, {{s16-s31}}", in(reg) fpsave);
     }
 
+    // If we are swapping away from a task, account the remaining time
+    // to it, less for this task's sake, but more so we don't mis-account
+    // this to the next task.
+    //
+    // Safety: our contract requires `task` be valid, and the reference is
+    // dropped before we take the task table.
+    unsafe { (*task).account_active_time() };
+
     // We are now going to force a fault on our current task and directly
     // switch to a task to run.  (It may be tempting to use PendSV here,
     // but that won't work on ARMv8-M in the presence of MPU faults on
@@ -1929,6 +1958,7 @@ unsafe extern "C" fn handle_fault(
             next.switch_to();
         }
     });
+    crate::ptime::account_kernel();
 }
 
 cfg_select! {

@@ -15,6 +15,7 @@ abi = { path = "../abi" }
 phash = { path = "../../lib/phash" }
 unwrap-lite = { path = "../../lib/unwrap-lite" }
 kerncore.path = "../kerncore"
+hubris-ptime = { path = "../ptime", optional = true }
 
 [target.'cfg(target_os = "none")'.dependencies]
 cortex-m = { workspace = true }
@@ -44,6 +45,9 @@ phash-gen = { path = "../../build/phash-gen" }
 [features]
 dump = []
 nano = []
+# Account the CPU time spent in each task, using a board-provided timer.
+# Boards then start the kernel with `start_kernel_with_ptime`.
+ptime = ["dep:hubris-ptime"]
 
 [lib]
 test = false
