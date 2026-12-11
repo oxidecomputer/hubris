@@ -6,8 +6,8 @@ edition = "2024"
 
 [dependencies]
 heapless.workspace = true
-nprpc.workspace = true
-postcard-schema-ng = { version = "0.4.0", default-features = false }
+temperance.workspace = true
+postcard-schema.workspace = true
 serde.workspace = true
 
 [features]
