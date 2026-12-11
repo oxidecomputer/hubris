@@ -20,17 +20,21 @@ mod tracing;
 
 #[entry]
 fn main() -> ! {
-    system_init();
+    let p = system_init();
 
     const CYCLES_PER_MS: u32 = 400_000;
 
     #[cfg(feature = "traptrace")]
     kern::profiling::configure_events_table(tracing::table());
 
-    unsafe { kern::startup::start_kernel(CYCLES_PER_MS) }
+    // Use TIM5 as the kernel's precision timer, for per-task CPU time
+    // accounting. The APB1 timer clock is 200MHz after clock setup.
+    let ptimer =
+        drv_stm32h7_startup::ptime::start_tim5(&p.RCC, &p.DBGMCU, p.TIM5, 200);
+    unsafe { kern::startup::start_kernel_with_ptime(CYCLES_PER_MS, ptimer) }
 }
 
-fn system_init() {
+fn system_init() -> device::Peripherals {
     let cp = cortex_m::Peripherals::take().unwrap();
     let p = device::Peripherals::take().unwrap();
 
@@ -223,4 +227,6 @@ fn system_init() {
             .pc3so()
             .set_bit()
     });
+
+    p
 }
