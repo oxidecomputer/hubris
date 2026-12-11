@@ -169,6 +169,11 @@ vsc7448-pac = { git = "https://github.com/oxidecomputer/vsc7448", default-featur
 # See https://gitlab.com/robigalia/ssmarshal/-/merge_requests/2
 ssmarshal = { git = "https://gitlab.com/de-vri-es/ssmarshal", rev = "10e90cbe389c8f07c52815857551a051946881ab" }
 
+# Restore soft backend unrolling that was removed in keccak 0.2.0 from Oxide's fork.
+# TODO: Work with upstream to address XIP from flash performance issues on our
+# 32-bit MCUs.
+keccak = { git = "https://github.com/oxidecomputer/sponges", rev = "e9a35ce948fe876527f250997b5b51db6445f501" }
+
 [workspace.lints.rust]
 elided_lifetimes_in_paths = "warn"
 
