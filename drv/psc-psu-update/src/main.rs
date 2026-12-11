@@ -84,6 +84,10 @@ enum Trace {
     UpdateFailed(u8, PsuMcu),
     UpdateFailedState(Option<bsp::UpdateState>),
     UpdateFailure(Mwocp6xError),
+    UnexpectedFirmwareRev {
+        actual: [u8; 4],
+        expected: [u8; 4],
+    },
     UpdateState(bsp::UpdateState),
     WroteBlock,
     UpdateSucceeded(u8, PsuMcu),
@@ -331,6 +335,10 @@ fn update_firmware(
                     Ok(revision)
                         if revision.get(firmware.mcu) != firmware.revision =>
                     {
+                        ringbuf_entry!(Trace::UnexpectedFirmwareRev {
+                            actual: revision.get(firmware.mcu),
+                            expected: firmware.revision
+                        });
                         update_failed(state, None);
                         break;
                     }
