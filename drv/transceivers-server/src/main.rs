@@ -785,7 +785,7 @@ impl ServerImpl {
             }
         }
         self.disabled |= mask;
-    
+
         // Start the error count over so a port that is re-enabled
         // (by reinsertion or `ClearDisableLatch`) gets the full number of
         // retries before it is disabled again.
