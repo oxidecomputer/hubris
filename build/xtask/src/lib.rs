@@ -12,6 +12,7 @@ pub mod dist;
 pub mod flash;
 pub mod gha_prepare_artifacts;
 pub mod graph;
+pub mod host;
 pub mod humility;
 pub mod i2c_codegen;
 pub mod lsp;
@@ -19,7 +20,6 @@ pub mod passthrough;
 pub mod print;
 pub mod rust_analyzer;
 pub mod sizes;
-pub mod task_slot;
 
 pub use crate::config::Config;
 use clap::Parser;

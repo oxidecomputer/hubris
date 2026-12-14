@@ -1,0 +1,19 @@
+[package]
+name = "test-driver"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+zerocopy = { workspace = true }
+
+test-api = { path = "../test-api" }
+userlib = { path = "../../sys/userlib", features = ["panic-messages"] }
+
+[[bin]]
+name = "test-driver"
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true

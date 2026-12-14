@@ -19,10 +19,7 @@ use fixedstr::FixedStr;
 use fmc_sequencer::{nic_api_status, seq_api_status};
 use idol_runtime::{NotificationHandler, RequestError};
 use task_jefe_api::Jefe;
-use userlib::{
-    RecvMessage, hl, set_timer_relative, sys_get_timer, sys_recv_notification,
-    task_slot,
-};
+use userlib::{RecvMessage, hl, set_timer_relative, sys_get_timer, task_slot};
 
 use crate::i2c_config::MAX_COMPONENT_ID_LEN as REFDES_LEN;
 use drv_hf_api::HostFlash;
@@ -122,6 +119,8 @@ enum Trace {
     },
     UnexpectedInterrupt,
     CPUNotPresent,
+    MeasureStart(u64),
+    MeasureTime(u64),
 }
 counted_ringbuf!(Trace, 128, Trace::None);
 
@@ -251,15 +250,7 @@ fn main() -> ! {
 
             // All these moments will be lost in time, like tears in rain...
             // Time to die.
-            loop {
-                // Sleeping with all bits in the notification mask clear means
-                // we should never be notified --- and if one never wakes up,
-                // the difference between sleeping and dying seems kind of
-                // irrelevant. But, `rustc` doesn't realize that this should
-                // never return, we'll stick it in a `loop` anyway so the main
-                // function can return `!`
-                sys_recv_notification(0);
-            }
+            hl::halt();
         }
     }
 }
@@ -533,6 +524,26 @@ impl ServerImpl {
                     h.set_amd_rstn_fedge(false);
                 });
 
+                // Take our measurement for attestation purposes. We don't
+                // want to block sequencing if there is a measurement error
+                // so we ignore it for now (maybe we will make a different
+                // choice in the future!)
+                //
+                // Measurement must happen before we transition to A0 to avoid
+                // racing with the PSP for host flash access, AND before we give
+                // control to the HostCPU
+                let start = sys_get_timer().now;
+                ringbuf_entry!(Trace::MeasureStart(start));
+                let _ = self.hf.measure();
+                let end = sys_get_timer().now;
+                ringbuf_entry!(Trace::MeasureTime(end.saturating_sub(start)));
+
+                // Now that measurement is complete, give the mux over to the
+                // host, as the host will start accessing the flash as soon as
+                // it starts to boot. This is secretly infallible on Cosmo, so
+                // we can unwrap it.
+                self.hf.set_mux(drv_hf_api::HfMuxState::HostCPU).unwrap();
+
                 // Tell the sequencer to go to A0
                 self.seq.power_ctrl.modify(|m| m.set_a0_en(true));
 
@@ -588,6 +599,9 @@ impl ServerImpl {
                     self.log_pg_registers();
                     self.seq.power_ctrl.modify(|m| m.set_a0_en(false));
 
+                    // Take back the mux as we are moving back to A2.
+                    self.hf.set_mux(drv_hf_api::HfMuxState::SP).unwrap();
+
                     return Err(err);
                 }
 
@@ -636,22 +650,15 @@ impl ServerImpl {
                         },
                     };
                     let _ = self.ereporter.deliver_ereport(&ereport);
+
+                    // Take back the mux as we are moving back to A2.
+                    self.hf.set_mux(drv_hf_api::HfMuxState::SP).unwrap();
+
                     return Err(CpuSeqError::UnrecognizedCPU);
                 }
 
                 // Turn on the voltage regulator undervolt alerts.
                 self.enable_sequencer_interrupts();
-
-                // Take our measurement for attestation purposes. We don't
-                // want to block sequencing if there is a measurement error
-                // so we ignore it for now (maybe we will make a different
-                // choice in the future!)
-                //
-                // Measurement must happen before we give control to the HostCPU
-                let _ = self.hf.measure();
-                // Flip the host flash mux so the CPU can read from it
-                // (this is secretly infallible on Cosmo, so we can unwrap it)
-                self.hf.set_mux(drv_hf_api::HfMuxState::HostCPU).unwrap();
             }
             (PowerState::A0, PowerState::A2)
             | (PowerState::A0PlusHP, PowerState::A2)

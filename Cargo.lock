@@ -10,7 +10,7 @@ dependencies = [
  "byteorder",
  "phash",
  "serde",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -23,7 +23,7 @@ dependencies = [
  "getrandom 0.3.3",
  "once_cell",
  "version_check",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -148,10 +148,10 @@ checksum = "7f202df86484c868dbad7eaa557ef785d5c66295e41b460ef922eca0723b842c"
 [[package]]
 name = "apob"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/apob#cc0755a5dc891b27b45a1d6ec6728e49bc1a991b"
+source = "git+https://github.com/oxidecomputer/apob?rev=cc0755a5dc891b27b45a1d6ec6728e49bc1a991b#cc0755a5dc891b27b45a1d6ec6728e49bc1a991b"
 dependencies = [
  "strum_macros 0.27.2",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -159,8 +159,6 @@ name = "app-donglet"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "cortex-m-rt",
  "kern",
  "stm32g0",
@@ -202,6 +200,18 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "96d30a06541fbafbc7f82ed10c06164cfbd2c401138f6addd8404629c4b16711"
 
 [[package]]
+name = "asmcheck"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "build-elf",
+ "capstone",
+ "goblin",
+ "leb128",
+ "rustc-demangle",
+]
+
+[[package]]
 name = "atomic-polyfill"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -224,8 +234,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -393,12 +403,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "bstringify"
-version = "0.1.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bd769563b4ea2953e2825c9e6b7470a5f55f67e0be00030bf3e390a2a6071f64"
-
-[[package]]
 name = "build-elf"
 version = "0.1.0"
 dependencies = [
@@ -430,7 +434,6 @@ dependencies = [
  "anyhow",
  "build-util",
  "cargo_metadata",
- "cfg-if",
  "clap 3.2.23",
  "convert_case 0.4.0",
  "iddqd",
@@ -455,7 +458,6 @@ dependencies = [
  "anyhow",
  "build-util",
  "call_rustfmt",
- "cfg-if",
  "convert_case 0.4.0",
  "indexmap 1.9.1",
  "multimap",
@@ -490,24 +492,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "build-stack"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "build-elf",
- "capstone",
- "goblin",
- "leb128",
- "rustc-demangle",
-]
-
-[[package]]
 name = "build-stm32xx-sys"
 version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-util",
- "cfg-if",
  "convert_case 0.4.0",
  "proc-macro2",
  "quote",
@@ -800,6 +789,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cobs"
+version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "dd93fd2c1b27acd030440c9dbd9d14c1122aad622374fe05a670b67a4bc034be"
+dependencies = [
+ "heapless 0.9.3",
+ "thiserror",
+]
+
+[[package]]
 name = "colorchoice"
 version = "1.0.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -898,7 +897,6 @@ name = "cosmo"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -1078,7 +1076,6 @@ checksum = "ffe7ed1d93f4553003e20b629abe9085e1e81b1429520f897f8f8860bc6dfc21"
 name = "demo-stm32f4-discovery"
 version = "0.1.0"
 dependencies = [
- "cortex-m",
  "cortex-m-rt",
  "kern",
  "stm32f3",
@@ -1090,8 +1087,6 @@ name = "demo-stm32g0-nucleo"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "cortex-m-rt",
  "kern",
  "stm32g0",
@@ -1102,7 +1097,6 @@ name = "demo-stm32h7-nucleo"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -1259,8 +1253,8 @@ dependencies = [
  "sha3 0.11.0",
  "tlvc",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1268,7 +1262,6 @@ name = "drv-auxflash-server"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "drv-auxflash-api",
  "drv-stm32h7-qspi",
  "drv-stm32xx-sys-api",
@@ -1278,8 +1271,8 @@ dependencies = [
  "stm32h7",
  "tlvc",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1309,7 +1302,6 @@ dependencies = [
  "apob",
  "build-fpga-regmap",
  "build-util",
- "cortex-m",
  "counters",
  "crc",
  "drv-hash-api",
@@ -1326,8 +1318,8 @@ dependencies = [
  "static_assertions",
  "stm32h7",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1338,7 +1330,6 @@ dependencies = [
  "build-i2c",
  "build-stm32xx-sys",
  "build-util",
- "cfg-if",
  "counters",
  "drv-auxflash-api",
  "drv-cpu-power-state",
@@ -1364,8 +1355,8 @@ dependencies = [
  "task-jefe-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1376,8 +1367,8 @@ dependencies = [
  "microcbor",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1391,8 +1382,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1407,8 +1398,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1424,8 +1415,8 @@ dependencies = [
  "sha3 0.11.0",
  "tlvc",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1433,7 +1424,6 @@ name = "drv-fpga-devices"
 version = "0.1.0"
 dependencies = [
  "bitfield 0.13.2",
- "cfg-if",
  "drv-fpga-api",
  "drv-i2c-api",
  "drv-i2c-devices",
@@ -1442,7 +1432,7 @@ dependencies = [
  "num-traits",
  "ringbuf",
  "userlib",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -1451,7 +1441,6 @@ version = "0.1.0"
 dependencies = [
  "build-i2c",
  "build-util",
- "cfg-if",
  "drv-fpga-api",
  "drv-fpga-devices",
  "drv-i2c-api",
@@ -1465,8 +1454,8 @@ dependencies = [
  "num-traits",
  "ringbuf",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1477,8 +1466,8 @@ dependencies = [
  "drv-fpga-api",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1487,7 +1476,6 @@ version = "0.1.0"
 dependencies = [
  "build-fpga-regmap",
  "build-util",
- "cfg-if",
  "counters",
  "derive-idol-err",
  "drv-auxflash-api",
@@ -1507,8 +1495,8 @@ dependencies = [
  "userlib",
  "vsc7448-pac",
  "vsc85xx",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1527,8 +1515,8 @@ dependencies = [
  "ringbuf",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1551,8 +1539,8 @@ dependencies = [
  "static-cell",
  "stm32h7",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1563,8 +1551,6 @@ dependencies = [
  "build-i2c",
  "build-stm32xx-sys",
  "build-util",
- "cfg-if",
- "cortex-m",
  "counters",
  "drv-cpu-power-state",
  "drv-cpu-seq-api",
@@ -1596,8 +1582,8 @@ dependencies = [
  "task-jefe-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1606,7 +1592,6 @@ version = "0.1.0"
 dependencies = [
  "build-fpga-regmap",
  "build-util",
- "cfg-if",
  "counters",
  "drv-auxflash-api",
  "drv-cpu-power-state",
@@ -1621,8 +1606,8 @@ dependencies = [
  "task-jefe-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1649,8 +1634,8 @@ dependencies = [
  "serde",
  "sha2 0.11.0",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1661,8 +1646,8 @@ dependencies = [
  "counters",
  "drv-i2c-types",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1683,8 +1668,8 @@ dependencies = [
  "smbus-pec",
  "task-power-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1717,7 +1702,6 @@ dependencies = [
  "bitfield 0.13.2",
  "build-fpga-regmap",
  "build-util",
- "cfg-if",
  "counters",
  "derive-idol-err",
  "derive_more",
@@ -1729,8 +1713,8 @@ dependencies = [
  "serde",
  "static_assertions",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1748,8 +1732,8 @@ dependencies = [
  "mutable-statics",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1757,7 +1741,6 @@ name = "drv-ignition-server"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "drv-fpga-api",
  "drv-ignition-api",
  "drv-sidecar-mainboard-controller",
@@ -1767,8 +1750,8 @@ dependencies = [
  "num-traits",
  "ringbuf",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1781,8 +1764,8 @@ dependencies = [
  "drv-oxide-vpd",
  "idol",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1805,8 +1788,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1814,7 +1797,6 @@ name = "drv-lpc55-gpio-api"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "counters",
  "derive-idol-err",
  "hubpack",
@@ -1823,8 +1805,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1837,8 +1819,8 @@ dependencies = [
  "lpc55-pac",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1858,8 +1840,8 @@ dependencies = [
  "lpc55-pac",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1877,8 +1859,8 @@ dependencies = [
  "ringbuf",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1912,8 +1894,8 @@ dependencies = [
  "static_assertions",
  "task-jefe-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1926,7 +1908,6 @@ dependencies = [
  "build-lpc55pins",
  "build-util",
  "call_rustfmt",
- "cfg-if",
  "cortex-m",
  "drv-lpc55-gpio-api",
  "drv-lpc55-spi",
@@ -1945,15 +1926,14 @@ dependencies = [
  "serde",
  "static_assertions",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
 name = "drv-lpc55-syscon"
 version = "0.1.0"
 dependencies = [
- "cortex-m",
  "drv-lpc55-syscon-api",
  "idol",
  "idol-runtime",
@@ -1961,8 +1941,8 @@ dependencies = [
  "num-traits",
  "task-jefe-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1974,8 +1954,8 @@ dependencies = [
  "idol",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -1994,8 +1974,8 @@ dependencies = [
  "serde",
  "stage0-handoff",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2013,8 +1993,8 @@ dependencies = [
  "nb 1.0.0",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2031,7 +2011,6 @@ name = "drv-meanwell"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "drv-meanwell-api",
  "drv-stm32xx-sys-api",
  "drv-user-leds-api",
@@ -2039,8 +2018,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2052,8 +2031,8 @@ dependencies = [
  "idol",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2069,8 +2048,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2079,8 +2058,6 @@ version = "0.1.0"
 dependencies = [
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-fpga-api",
  "drv-fpga-user-api",
  "drv-front-io-api",
@@ -2097,8 +2074,8 @@ dependencies = [
  "ringbuf",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2106,7 +2083,6 @@ name = "drv-minibar-ignition-server"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "drv-fpga-api",
  "drv-ignition-api",
  "drv-minibar-seq-api",
@@ -2115,8 +2091,8 @@ dependencies = [
  "num-traits",
  "ringbuf",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2134,8 +2110,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2160,8 +2136,8 @@ dependencies = [
  "serde",
  "serde_json",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2177,8 +2153,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2192,8 +2168,8 @@ dependencies = [
  "num-traits",
  "task-jefe-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2210,8 +2186,8 @@ dependencies = [
  "userlib",
  "vsc7448",
  "vsc85xx",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2223,8 +2199,8 @@ dependencies = [
  "idol",
  "ringbuf",
  "tlvc",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2248,7 +2224,7 @@ dependencies = [
  "counters",
  "drv-i2c-api",
  "drv-i2c-devices",
- "heapless",
+ "heapless 0.7.17",
  "ringbuf",
  "static-cell",
  "userlib",
@@ -2301,8 +2277,8 @@ dependencies = [
  "num",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2311,7 +2287,6 @@ version = "0.1.0"
 dependencies = [
  "build-i2c",
  "build-util",
- "cfg-if",
  "drv-i2c-api",
  "drv-i2c-devices",
  "drv-sbrmi-api",
@@ -2321,8 +2296,8 @@ dependencies = [
  "num-traits",
  "ringbuf",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2336,8 +2311,8 @@ dependencies = [
  "idol",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2347,7 +2322,6 @@ dependencies = [
  "bitfield 0.13.2",
  "build-fpga-regmap",
  "build-util",
- "cfg-if",
  "counters",
  "derive_more",
  "drv-auxflash-api",
@@ -2361,8 +2335,8 @@ dependencies = [
  "serde",
  "serde_json",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2389,8 +2363,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2400,8 +2374,6 @@ dependencies = [
  "build-i2c",
  "build-util",
  "byteorder",
- "cfg-if",
- "cortex-m",
  "counters",
  "drv-fpga-api",
  "drv-fpga-user-api",
@@ -2424,8 +2396,8 @@ dependencies = [
  "static-cell",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2438,8 +2410,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2447,7 +2419,6 @@ name = "drv-spartan7-loader"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "counters",
  "drv-auxflash-api",
  "drv-spartan7-spi-program",
@@ -2460,8 +2431,8 @@ dependencies = [
  "ringbuf",
  "task-config",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2473,8 +2444,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2503,8 +2474,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2535,8 +2506,8 @@ dependencies = [
  "tlvc",
  "unwrap-lite",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2547,8 +2518,8 @@ dependencies = [
  "stm32f3",
  "stm32f4",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2560,8 +2531,8 @@ dependencies = [
  "stm32f3",
  "stm32f4",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2569,14 +2540,13 @@ name = "drv-stm32g0-usart"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cortex-m",
  "drv-stm32xx-sys-api",
  "idol",
  "num-traits",
  "stm32g0",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2590,8 +2560,6 @@ dependencies = [
 name = "drv-stm32h7-eth"
 version = "0.1.0"
 dependencies = [
- "cfg-if",
- "cortex-m",
  "stm32h7",
  "userlib",
 ]
@@ -2601,8 +2569,6 @@ name = "drv-stm32h7-fmc-demo-server"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "counters",
  "hubpack",
  "idol",
@@ -2623,8 +2589,8 @@ dependencies = [
  "stm32h7",
  "userlib",
  "vcell",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2635,8 +2601,8 @@ dependencies = [
  "stm32h7",
  "userlib",
  "vcell",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2653,8 +2619,8 @@ dependencies = [
  "stm32h7",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2665,8 +2631,8 @@ dependencies = [
  "ringbuf",
  "stm32h7",
  "vcell",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2681,8 +2647,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2693,8 +2659,6 @@ dependencies = [
  "build-spi",
  "build-util",
  "call_rustfmt",
- "cfg-if",
- "cortex-m",
  "counters",
  "drv-spi-api",
  "drv-stm32h7-spi",
@@ -2712,7 +2676,7 @@ dependencies = [
  "stm32h7",
  "syn 2.0.106",
  "userlib",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -2722,7 +2686,6 @@ dependencies = [
  "attest-api",
  "build-stm32xx-sys",
  "build-util",
- "cfg-if",
  "drv-caboose",
  "drv-lpc55-update-api",
  "drv-spi-api",
@@ -2738,8 +2701,8 @@ dependencies = [
  "serde",
  "static-cell",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2766,8 +2729,8 @@ dependencies = [
  "serde",
  "stage0-handoff",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2783,13 +2746,12 @@ dependencies = [
 name = "drv-stm32xx-gpio-common"
 version = "0.1.0"
 dependencies = [
- "cfg-if",
  "num-traits",
  "stm32g0",
  "stm32h7",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2798,7 +2760,6 @@ version = "0.1.0"
 dependencies = [
  "bitfield 0.13.2",
  "build-util",
- "cfg-if",
  "counters",
  "drv-i2c-api",
  "drv-stm32xx-sys-api",
@@ -2807,8 +2768,8 @@ dependencies = [
  "stm32g0",
  "stm32h7",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2818,8 +2779,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-i2c-api",
  "drv-stm32xx-i2c",
  "drv-stm32xx-sys-api",
@@ -2839,7 +2798,6 @@ dependencies = [
  "bitflags 2.9.4",
  "build-stm32xx-sys",
  "build-util",
- "cfg-if",
  "counters",
  "drv-stm32xx-gpio-common",
  "drv-stm32xx-sys-api",
@@ -2852,8 +2810,8 @@ dependencies = [
  "stm32h7",
  "task-jefe-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2861,7 +2819,6 @@ name = "drv-stm32xx-sys-api"
 version = "0.1.0"
 dependencies = [
  "byteorder",
- "cfg-if",
  "counters",
  "derive-idol-err",
  "drv-stm32xx-gpio-common",
@@ -2870,16 +2827,13 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
 name = "drv-stm32xx-uid"
 version = "0.1.0"
-dependencies = [
- "cfg-if",
-]
 
 [[package]]
 name = "drv-transceivers-api"
@@ -2895,8 +2849,8 @@ dependencies = [
  "task-sensor-api",
  "transceiver-messages",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2905,7 +2859,6 @@ version = "0.1.0"
 dependencies = [
  "build-i2c",
  "build-util",
- "cfg-if",
  "counters",
  "drv-fpga-api",
  "drv-front-io-api",
@@ -2928,8 +2881,8 @@ dependencies = [
  "task-thermal-api",
  "transceiver-messages",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2946,8 +2899,8 @@ dependencies = [
  "ringbuf",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2955,7 +2908,6 @@ name = "drv-user-leds"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "drv-lpc55-gpio-api",
  "drv-stm32xx-sys-api",
  "drv-user-leds-api",
@@ -2968,8 +2920,8 @@ dependencies = [
  "stm32f4",
  "task-config",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2981,8 +2933,8 @@ dependencies = [
  "idol",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -2999,8 +2951,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -3016,8 +2968,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -3088,6 +3040,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "embedded-io"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ef1a6892d9eef45c8fa6b9e0086428a2cca8491aca8f787c534a3d6d0bcb3ced"
+
+[[package]]
+name = "embedded-io"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "edd0f118536f44f5ccd48bcb8b111bdc3de888b58c74639dfb034a357d0f206d"
+
+[[package]]
 name = "encode_unicode"
 version = "0.3.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3103,7 +3067,6 @@ checksum = "34aa73646ffb006b8f5147f3dc182bd4bcb190227ce861fc4a4844bf8e3cb2c0"
 name = "endoscope"
 version = "0.1.0"
 dependencies = [
- "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
  "endoscope-abi",
@@ -3117,7 +3080,7 @@ name = "endoscope-abi"
 version = "0.1.0"
 dependencies = [
  "sha3 0.11.0",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -3309,17 +3272,17 @@ checksum = "e6d5a32815ae3f33302d95fdcb2ce17862f8c65363dcfd29360480ba1001fc9c"
 [[package]]
 name = "gateway-ereport-messages"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/management-gateway-service#438cd185666d5f164548885873f0f5df9a38eed1"
+source = "git+https://github.com/oxidecomputer/management-gateway-service?rev=49096ac823dc0971d382257e9a3b8c2a3a57ba04#49096ac823dc0971d382257e9a3b8c2a3a57ba04"
 dependencies = [
  "hubpack",
  "serde",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
 name = "gateway-messages"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/management-gateway-service#438cd185666d5f164548885873f0f5df9a38eed1"
+source = "git+https://github.com/oxidecomputer/management-gateway-service?rev=49096ac823dc0971d382257e9a3b8c2a3a57ba04#49096ac823dc0971d382257e9a3b8c2a3a57ba04"
 dependencies = [
  "bitflags 2.9.4",
  "gateway-ereport-messages",
@@ -3332,7 +3295,7 @@ dependencies = [
  "strum 0.27.2",
  "strum_macros 0.27.2",
  "uuid",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -3340,8 +3303,6 @@ name = "gemini-bu"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
  "kern",
@@ -3387,7 +3348,6 @@ name = "gimlet"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -3399,7 +3359,7 @@ dependencies = [
 [[package]]
 name = "gimlet-inspector-protocol"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/gimlet-inspector-protocol#030004d082f4ec70e33cbc00886096b15ef3c2cc"
+source = "git+https://github.com/oxidecomputer/gimlet-inspector-protocol?rev=030004d082f4ec70e33cbc00886096b15ef3c2cc#030004d082f4ec70e33cbc00886096b15ef3c2cc"
 dependencies = [
  "hubpack",
  "serde",
@@ -3410,8 +3370,6 @@ name = "gimletlet"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
  "kern",
@@ -3444,7 +3402,6 @@ name = "grapefruit"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -3516,6 +3473,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "hash32"
+version = "0.3.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "47d60b12902ba28e2730cd37e95b8c9223af2808df9e902d4df49588d1470606"
+dependencies = [
+ "byteorder",
+]
+
+[[package]]
 name = "hashbrown"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3547,10 +3513,20 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cdc6457c0eb62c71aac4bc17216026d8410337c4126773b9c5daba343f17964f"
 dependencies = [
  "atomic-polyfill",
- "hash32",
+ "hash32 0.2.1",
  "rustc_version 0.4.0",
  "serde",
  "spin 0.9.4",
+ "stable_deref_trait",
+]
+
+[[package]]
+name = "heapless"
+version = "0.9.3"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "25ba4bd83f9415b58b4ed8dc5714c76e626a105be4646c02630ad730ad3b5aa4"
+dependencies = [
+ "hash32 0.3.1",
  "stable_deref_trait",
 ]
 
@@ -3584,10 +3560,10 @@ checksum = "7f24254aa9a54b5c858eaee2f5bccdb46aaf0e486a595ed5fd8f86ba55232a70"
 [[package]]
 name = "hif"
 version = "0.3.1"
-source = "git+https://github.com/oxidecomputer/hif#0e9a9d0774afe3c4eca5cb147fb64ad05d0bfcd8"
+source = "git+https://github.com/oxidecomputer/hif?rev=0e9a9d0774afe3c4eca5cb147fb64ad05d0bfcd8#0e9a9d0774afe3c4eca5cb147fb64ad05d0bfcd8"
 dependencies = [
  "pkg-version",
- "postcard 0.7.2",
+ "postcard 0.7.3",
  "serde",
 ]
 
@@ -3619,6 +3595,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "host-demo"
+version = "0.1.0"
+dependencies = [
+ "kern",
+]
+
+[[package]]
 name = "host-sp-messages"
 version = "0.1.0"
 dependencies = [
@@ -3636,8 +3619,18 @@ dependencies = [
  "serde_repr",
  "static_assertions",
  "unwrap-lite",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
+]
+
+[[package]]
+name = "hostcall"
+version = "0.1.0"
+dependencies = [
+ "abi",
+ "cobs 0.5.1",
+ "postcard 1.1.3",
+ "serde",
 ]
 
 [[package]]
@@ -3677,8 +3670,8 @@ dependencies = [
 
 [[package]]
 name = "hubtools"
-version = "0.4.8"
-source = "git+https://github.com/oxidecomputer/hubtools#5e41fbe7560b27eaa25bce3b322f7a612fac8f41"
+version = "0.4.9"
+source = "git+https://github.com/oxidecomputer/hubtools?rev=d1f846091f8caae180329904555e09fd857b9604#d1f846091f8caae180329904555e09fd857b9604"
 dependencies = [
  "digest 0.11.3",
  "hex",
@@ -3692,22 +3685,22 @@ dependencies = [
  "tlvc-text",
  "toml 1.1.2+spec-1.1.0",
  "x509-cert",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
  "zip",
 ]
 
 [[package]]
 name = "humpty"
 version = "0.1.4"
-source = "git+https://github.com/oxidecomputer/humpty#d9ffbaacbc20c0061a073163ab11a8601317613c"
+source = "git+https://github.com/oxidecomputer/humpty?rev=d9ffbaacbc20c0061a073163ab11a8601317613c#d9ffbaacbc20c0061a073163ab11a8601317613c"
 dependencies = [
  "hubpack",
  "lzss",
  "serde",
  "serde-big-array 0.5.1",
  "static_assertions",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -3866,7 +3859,7 @@ dependencies = [
 [[package]]
 name = "idol"
 version = "0.6.0"
-source = "git+https://github.com/oxidecomputer/idolatry.git#5b8da783597badc97ef554d86753aba3b89dbd01"
+source = "git+https://github.com/oxidecomputer/idolatry.git?rev=1ea0bb50d93156de976b2415e5cc6177181ff9d8#1ea0bb50d93156de976b2415e5cc6177181ff9d8"
 dependencies = [
  "indexmap 1.9.1",
  "once_cell",
@@ -3882,11 +3875,11 @@ dependencies = [
 [[package]]
 name = "idol-runtime"
 version = "0.3.0"
-source = "git+https://github.com/oxidecomputer/idolatry.git#5b8da783597badc97ef554d86753aba3b89dbd01"
+source = "git+https://github.com/oxidecomputer/idolatry.git?rev=1ea0bb50d93156de976b2415e5cc6177181ff9d8#1ea0bb50d93156de976b2415e5cc6177181ff9d8"
 dependencies = [
  "counters",
  "userlib",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -4016,8 +4009,9 @@ dependencies = [
  "build-util",
  "byteorder",
  "call_rustfmt",
- "cfg-if",
+ "clap 3.2.23",
  "cortex-m",
+ "hostcall",
  "indexmap 1.9.1",
  "kerncore",
  "phash",
@@ -4029,8 +4023,8 @@ dependencies = [
  "ssmarshal",
  "syn 2.0.106",
  "unwrap-lite",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -4083,8 +4077,8 @@ dependencies = [
  "static_assertions",
  "unwrap-lite",
  "vcell",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
  "zeroize",
 ]
 
@@ -4190,7 +4184,6 @@ dependencies = [
  "abi",
  "armv8-m-mpu",
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "digest 0.11.3",
@@ -4211,8 +4204,8 @@ dependencies = [
  "static_assertions",
  "toml 1.1.2+spec-1.1.0",
  "unwrap-lite",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
  "zeroize",
 ]
 
@@ -4222,7 +4215,6 @@ version = "0.1.0"
 dependencies = [
  "abi",
  "build-util",
- "cfg-if",
  "drv-caboose",
  "drv-lpc55-flash",
  "drv-lpc55-sha256",
@@ -4243,14 +4235,14 @@ dependencies = [
  "task-jefe-api",
  "tlvc",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
 name = "lpc55_areas"
 version = "0.2.5"
-source = "git+https://github.com/oxidecomputer/lpc55_support#fc64732faf5511850b35f1734d572b9953d73374"
+source = "git+https://github.com/oxidecomputer/lpc55_support?rev=fc64732faf5511850b35f1734d572b9953d73374#fc64732faf5511850b35f1734d572b9953d73374"
 dependencies = [
  "bitfield 0.19.4",
  "clap 4.4.3",
@@ -4262,7 +4254,6 @@ dependencies = [
 name = "lpc55_romapi"
 version = "0.1.0"
 dependencies = [
- "cfg-if",
  "lpc55-pac",
  "lpc55-rom-data",
  "num-derive",
@@ -4272,7 +4263,7 @@ dependencies = [
 [[package]]
 name = "lpc55_sign"
 version = "0.3.5"
-source = "git+https://github.com/oxidecomputer/lpc55_support#fc64732faf5511850b35f1734d572b9953d73374"
+source = "git+https://github.com/oxidecomputer/lpc55_support?rev=fc64732faf5511850b35f1734d572b9953d73374#fc64732faf5511850b35f1734d572b9953d73374"
 dependencies = [
  "byteorder",
  "const-oid",
@@ -4291,7 +4282,7 @@ dependencies = [
  "sha2 0.10.8",
  "thiserror",
  "x509-cert",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -4299,7 +4290,6 @@ name = "lpc55xpresso"
 version = "0.1.0"
 dependencies = [
  "abi",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -4343,14 +4333,13 @@ dependencies = [
 [[package]]
 name = "measurement-token"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/lpc55_support#f05c063e4b68926069efa0edb1159c8a2dbd9253"
+source = "git+https://github.com/oxidecomputer/lpc55_support?rev=fc64732faf5511850b35f1734d572b9953d73374#fc64732faf5511850b35f1734d572b9953d73374"
 
 [[package]]
 name = "medusa"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -4379,7 +4368,6 @@ name = "metro"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -4415,7 +4403,6 @@ name = "minibar"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -4687,7 +4674,6 @@ name = "observer"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -4725,7 +4711,7 @@ dependencies = [
 [[package]]
 name = "ordered-toml"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/ordered-toml#3fdce7ade3610b84e2bbd0130442be76cb0f8210"
+source = "git+https://github.com/oxidecomputer/ordered-toml?rev=3fdce7ade3610b84e2bbd0130442be76cb0f8210#3fdce7ade3610b84e2bbd0130442be76cb0f8210"
 dependencies = [
  "indexmap 1.9.1",
  "serde",
@@ -4742,7 +4728,6 @@ name = "oxcon2023g0"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -4756,7 +4741,7 @@ dependencies = [
  "hubpack",
  "serde",
  "serde-big-array 0.4.1",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -4764,7 +4749,6 @@ name = "oxide-rot-1"
 version = "0.1.0"
 dependencies = [
  "abi",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -4955,7 +4939,7 @@ checksum = "b4596b6d070b27117e987119b4dac604f3c58cfb0b191112e24771b2faeac1a6"
 [[package]]
 name = "pmbus"
 version = "0.1.7"
-source = "git+https://github.com/oxidecomputer/pmbus#1679df79aa11870e936db330c8c4861322848bef"
+source = "git+https://github.com/oxidecomputer/pmbus?rev=1679df79aa11870e936db330c8c4861322848bef#1679df79aa11870e936db330c8c4861322848bef"
 dependencies = [
  "anyhow",
  "convert_case 0.11.0",
@@ -4969,11 +4953,11 @@ dependencies = [
 
 [[package]]
 name = "postcard"
-version = "0.7.2"
+version = "0.7.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c8863e251332eb18520388099b8b0acc4810ed6e602e3b6f674e8a46ba20e15c"
+checksum = "a25c0b0ae06fcffe600ad392aabfa535696c8973f2253d9ac83171924c58a858"
 dependencies = [
- "heapless",
+ "heapless 0.7.17",
  "postcard-cobs",
  "serde",
 ]
@@ -4984,8 +4968,10 @@ version = "1.1.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "6764c3b5dd454e283a30e6dfe78e9b31096d9e32036b5d1eaac7a6119ccb9a24"
 dependencies = [
- "cobs",
- "heapless",
+ "cobs 0.3.0",
+ "embedded-io 0.4.0",
+ "embedded-io 0.6.1",
+ "heapless 0.7.17",
  "serde",
 ]
 
@@ -5138,7 +5124,6 @@ name = "psc"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -5413,7 +5398,6 @@ name = "rot-carrier"
 version = "0.1.0"
 dependencies = [
  "abi",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -5837,7 +5821,6 @@ name = "sidecar"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "drv-stm32h7-startup",
@@ -5894,7 +5877,7 @@ dependencies = [
  "bitflags 1.3.2",
  "byteorder",
  "cfg-if",
- "heapless",
+ "heapless 0.7.17",
  "managed",
 ]
 
@@ -5903,7 +5886,7 @@ name = "snitch-core"
 version = "0.1.0"
 dependencies = [
  "counters",
- "heapless",
+ "heapless 0.7.17",
  "minicbor-serde",
  "serde",
  "unwrap-lite",
@@ -5912,7 +5895,7 @@ dependencies = [
 [[package]]
 name = "spd"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/spd#b4b97e7f9540969dfce129d88c0ed3f68fd5fe9b"
+source = "git+https://github.com/oxidecomputer/spd?rev=b4b97e7f9540969dfce129d88c0ed3f68fd5fe9b#b4b97e7f9540969dfce129d88c0ed3f68fd5fe9b"
 
 [[package]]
 name = "spin"
@@ -6093,8 +6076,8 @@ dependencies = [
  "serde",
  "stm32h7",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6245,8 +6228,8 @@ dependencies = [
  "static-cell",
  "unwrap-lite",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6268,7 +6251,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
  "counters",
  "drv-auxflash-api",
  "drv-caboose",
@@ -6292,7 +6274,7 @@ dependencies = [
  "dump-agent-api",
  "enum-map",
  "gateway-messages",
- "heapless",
+ "heapless 0.7.17",
  "host-sp-messages",
  "hubpack",
  "humpty",
@@ -6318,8 +6300,8 @@ dependencies = [
  "tlvc",
  "update-buffer",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6336,8 +6318,8 @@ dependencies = [
  "serde",
  "ssmarshal",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6346,8 +6328,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-sprot-api",
  "dump-agent-api",
  "dumper-api",
@@ -6363,8 +6343,8 @@ dependencies = [
  "task-jefe-api",
  "task-net-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6383,8 +6363,8 @@ dependencies = [
  "ringbuf",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6401,8 +6381,8 @@ dependencies = [
  "ringbuf",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6439,8 +6419,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-cpu-seq-api",
  "drv-i2c-api",
  "drv-stm32xx-i2c",
@@ -6463,8 +6441,6 @@ dependencies = [
  "build-i2c",
  "build-util",
  "byteorder",
- "cfg-if",
- "cortex-m",
  "drv-hash-api",
  "drv-hf-api",
  "drv-i2c-api",
@@ -6484,8 +6460,8 @@ dependencies = [
  "task-net-api",
  "test-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6495,9 +6471,7 @@ dependencies = [
  "attest-data",
  "build-i2c",
  "build-util",
- "cfg-if",
  "corncobs",
- "cortex-m",
  "counters",
  "drv-auxflash-api",
  "drv-cpu-seq-api",
@@ -6512,7 +6486,7 @@ dependencies = [
  "drv-stm32xx-sys-api",
  "enum-map",
  "ereports",
- "heapless",
+ "heapless 0.7.17",
  "host-sp-messages",
  "hubpack",
  "idol",
@@ -6534,8 +6508,8 @@ dependencies = [
  "task-sensor-api",
  "tlvc",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6549,8 +6523,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6569,8 +6543,6 @@ dependencies = [
  "anyhow",
  "armv6m-atomic-hack",
  "build-util",
- "cfg-if",
- "cortex-m",
  "hubpack",
  "hubris-num-tasks",
  "humpty",
@@ -6583,8 +6555,8 @@ dependencies = [
  "static-cell",
  "task-jefe-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6603,8 +6575,8 @@ dependencies = [
  "serde",
  "ssmarshal",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6612,7 +6584,6 @@ name = "task-monorail-server"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "counters",
  "drv-front-io-api",
  "drv-medusa-seq-api",
@@ -6634,8 +6605,8 @@ dependencies = [
  "vsc7448",
  "vsc7448-pac",
  "vsc85xx",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6645,8 +6616,6 @@ dependencies = [
  "anyhow",
  "build-net",
  "build-util",
- "cfg-if",
- "cortex-m",
  "counters",
  "drv-cpu-seq-api",
  "drv-medusa-seq-api",
@@ -6658,7 +6627,7 @@ dependencies = [
  "drv-stm32xx-sys-api",
  "drv-user-leds-api",
  "enum-map",
- "heapless",
+ "heapless 0.7.17",
  "hubpack",
  "hubris-num-tasks",
  "idol",
@@ -6682,8 +6651,8 @@ dependencies = [
  "userlib",
  "vsc7448-pac",
  "vsc85xx",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6705,8 +6674,8 @@ dependencies = [
  "smoltcp",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6729,7 +6698,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-util",
- "cfg-if",
  "counters",
  "drv-caboose",
  "drv-caboose-pos",
@@ -6753,8 +6721,8 @@ dependencies = [
  "task-jefe-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6775,8 +6743,8 @@ dependencies = [
  "serde",
  "static_assertions",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6784,7 +6752,6 @@ name = "task-ping"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cortex-m",
  "drv-user-leds-api",
  "idol",
  "userlib",
@@ -6795,7 +6762,6 @@ name = "task-pong"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cortex-m",
  "drv-user-leds-api",
  "idol",
  "userlib",
@@ -6808,8 +6774,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-cpu-seq-api",
  "drv-i2c-api",
  "drv-i2c-devices",
@@ -6828,8 +6792,8 @@ dependencies = [
  "task-power-api",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6847,8 +6811,8 @@ dependencies = [
  "static_assertions",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6858,7 +6822,7 @@ dependencies = [
  "build-i2c",
  "build-util",
  "drv-i2c-api",
- "heapless",
+ "heapless 0.7.17",
  "nprpc",
  "nprpc-net",
  "static-cell",
@@ -6871,7 +6835,7 @@ dependencies = [
 name = "task-sbi-rpc-api"
 version = "0.1.0"
 dependencies = [
- "heapless",
+ "heapless 0.7.17",
  "nprpc",
  "postcard-schema-ng",
  "serde",
@@ -6883,8 +6847,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-i2c-api",
  "drv-i2c-devices",
  "hubpack",
@@ -6897,8 +6859,8 @@ dependencies = [
  "serde",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6920,8 +6882,8 @@ dependencies = [
  "num-traits",
  "serde",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6931,15 +6893,14 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cortex-m",
  "drv-i2c-api",
  "drv-i2c-devices",
  "idol",
  "ringbuf",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6955,8 +6916,8 @@ dependencies = [
  "task-net-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -6980,8 +6941,6 @@ version = "0.1.0"
 dependencies = [
  "build-fpga-regmap",
  "build-util",
- "cfg-if",
- "cortex-m",
  "counters",
  "drv-cpu-seq-api",
  "drv-spartan7-loader-api",
@@ -6993,8 +6952,15 @@ dependencies = [
  "task-packrat-api",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
+]
+
+[[package]]
+name = "task-stub"
+version = "0.1.0"
+dependencies = [
+ "userlib",
 ]
 
 [[package]]
@@ -7012,7 +6978,6 @@ dependencies = [
  "bitflags 2.9.4",
  "build-i2c",
  "build-util",
- "cortex-m",
  "counters",
  "drv-cpu-seq-api",
  "drv-i2c-api",
@@ -7034,8 +6999,8 @@ dependencies = [
  "task-sensor-api",
  "task-thermal-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7053,8 +7018,8 @@ dependencies = [
  "serde",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7062,10 +7027,8 @@ name = "task-uartecho"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-stm32h7-usart",
- "heapless",
+ "heapless 0.7.17",
  "idol",
  "ringbuf",
  "userlib",
@@ -7084,8 +7047,8 @@ dependencies = [
  "task-net-api",
  "task-packrat-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7108,8 +7071,8 @@ dependencies = [
  "idol",
  "task-net-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7119,8 +7082,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-i2c-api",
  "drv-i2c-devices",
  "hubpack",
@@ -7131,8 +7092,8 @@ dependencies = [
  "serde",
  "task-validate-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7154,8 +7115,8 @@ dependencies = [
  "serde",
  "task-sensor-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7165,8 +7126,6 @@ dependencies = [
  "anyhow",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-i2c-api",
  "drv-i2c-devices",
  "idol",
@@ -7175,8 +7134,8 @@ dependencies = [
  "ringbuf",
  "task-vpd-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7190,8 +7149,8 @@ dependencies = [
  "idol-runtime",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7223,8 +7182,8 @@ dependencies = [
  "build-util",
  "num-traits",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7232,13 +7191,21 @@ name = "test-assist"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cortex-m",
  "hubris-num-tasks",
  "num-traits",
  "test-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
+]
+
+[[package]]
+name = "test-driver"
+version = "0.1.0"
+dependencies = [
+ "test-api",
+ "userlib",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -7253,8 +7220,8 @@ dependencies = [
  "serde",
  "ssmarshal",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7269,8 +7236,8 @@ dependencies = [
  "ssmarshal",
  "test-idol-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7279,15 +7246,13 @@ version = "0.1.0"
 dependencies = [
  "armv6m-atomic-hack",
  "build-util",
- "cfg-if",
- "cortex-m",
  "hubris-num-tasks",
  "num-traits",
  "ringbuf",
  "test-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7297,8 +7262,6 @@ dependencies = [
  "abi",
  "build-i2c",
  "build-util",
- "cfg-if",
- "cortex-m",
  "drv-i2c-api",
  "drv-i2c-devices",
  "hubris-num-tasks",
@@ -7308,8 +7271,8 @@ dependencies = [
  "test-api",
  "test-idol-api",
  "userlib",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7317,7 +7280,6 @@ name = "tests-gemini-bu"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7329,7 +7291,6 @@ name = "tests-gimletlet"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7341,7 +7302,6 @@ name = "tests-grapefruit"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7352,7 +7312,6 @@ dependencies = [
 name = "tests-lpc55xpresso"
 version = "0.1.0"
 dependencies = [
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7367,7 +7326,6 @@ version = "0.1.0"
 name = "tests-rot-carrier"
 version = "0.1.0"
 dependencies = [
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7390,7 +7348,6 @@ name = "tests-stm32g0"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7402,7 +7359,6 @@ name = "tests-stm32h7"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7493,23 +7449,24 @@ checksum = "1f3ccbac311fea05f86f61904b462b55fb3df8837a366dfc601a0161d0532f20"
 
 [[package]]
 name = "tlvc"
-version = "0.4.0"
-source = "git+https://github.com/oxidecomputer/tlvc#2f69360ddcb07ad6072cb720bb1fac9f58a2ddec"
+version = "0.4.2"
+source = "git+https://github.com/oxidecomputer/tlvc?rev=12f6bf8cd5b04715a9e0efefeb4c9bb4a2c0e4ca#12f6bf8cd5b04715a9e0efefeb4c9bb4a2c0e4ca"
 dependencies = [
  "crc",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "thiserror",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
 name = "tlvc-text"
 version = "0.4.0"
-source = "git+https://github.com/oxidecomputer/tlvc#2f69360ddcb07ad6072cb720bb1fac9f58a2ddec"
+source = "git+https://github.com/oxidecomputer/tlvc?rev=12f6bf8cd5b04715a9e0efefeb4c9bb4a2c0e4ca#12f6bf8cd5b04715a9e0efefeb4c9bb4a2c0e4ca"
 dependencies = [
  "ron 0.8.0",
  "serde",
  "tlvc",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
 ]
 
 [[package]]
@@ -7636,7 +7593,7 @@ checksum = "756daf9b1013ebe47a8776667b466417e2d4c5679d441c26230efd9ef78692db"
 [[package]]
 name = "transceiver-messages"
 version = "0.1.1"
-source = "git+https://github.com/oxidecomputer/transceiver-control/#11afc484d5957b13d3058e44db274aa720cea1c4"
+source = "git+https://github.com/oxidecomputer/transceiver-control/?rev=17ed8f739fa9f21d6a82e032e876fd4a12fe7af3#17ed8f739fa9f21d6a82e032e876fd4a12fe7af3"
 dependencies = [
  "bitflags 2.9.4",
  "hubpack",
@@ -7714,29 +7671,26 @@ version = "0.1.0"
 dependencies = [
  "abi",
  "armv6m-atomic-hack",
- "bstringify",
  "build-util",
- "cfg-if",
  "cortex-m",
  "critical-section",
+ "hostcall",
  "num-derive",
  "num-traits",
- "paste",
  "serde",
  "ssmarshal",
  "unwrap-lite",
  "userlib-units",
- "volatile-const",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
 name = "userlib-units"
 version = "0.1.0"
 dependencies = [
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -7802,7 +7756,6 @@ name = "vsc7448"
 version = "0.1.0"
 dependencies = [
  "build-util",
- "cfg-if",
  "counters",
  "drv-spi-api",
  "hubpack",
@@ -7818,7 +7771,7 @@ dependencies = [
 [[package]]
 name = "vsc7448-pac"
 version = "0.1.0"
-source = "git+https://github.com/oxidecomputer/vsc7448#a9e71588498885e9a77282186f2bb576812f1af2"
+source = "git+https://github.com/oxidecomputer/vsc7448?rev=a9e71588498885e9a77282186f2bb576812f1af2#a9e71588498885e9a77282186f2bb576812f1af2"
 dependencies = [
  "derive_more",
 ]
@@ -7831,8 +7784,8 @@ dependencies = [
  "userlib",
  "vsc-err",
  "vsc7448-pac",
- "zerocopy 0.8.27",
- "zerocopy-derive 0.8.27",
+ "zerocopy 0.8.63",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -8239,13 +8192,13 @@ version = "1.0.0"
 dependencies = [
  "abi",
  "anyhow",
+ "asmcheck",
  "atty",
  "base64 0.22.1",
  "build-elf",
  "build-fpga-regmap",
  "build-i2c",
  "build-kconfig",
- "build-stack",
  "build-util",
  "byteorder",
  "bzip2-rs",
@@ -8292,7 +8245,7 @@ dependencies = [
  "toml_edit 0.23.5",
  "url",
  "walkdir",
- "zerocopy 0.8.27",
+ "zerocopy 0.8.63",
  "zip",
 ]
 
@@ -8331,11 +8284,11 @@ dependencies = [
 
 [[package]]
 name = "zerocopy"
-version = "0.8.27"
+version = "0.8.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0894878a5fa3edfd6da3f88c4805f4c8558e2b996227a3d864f47fe11e38282c"
+checksum = "e5fe1f8f1b06191a00962174c61aa5005e0bb391a6d80d07e24d115c01a92ed8"
 dependencies = [
- "zerocopy-derive 0.8.27",
+ "zerocopy-derive 0.8.63",
 ]
 
 [[package]]
@@ -8351,9 +8304,9 @@ dependencies = [
 
 [[package]]
 name = "zerocopy-derive"
-version = "0.8.27"
+version = "0.8.63"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "88d2b8d9c68ad2b9e4340d7832716a4d21a22a1154777ad56ea55c51a9cf3831"
+checksum = "863ad3ac83293fb4d740aedbfdc9240dd8d1a50c1099acd76ce80ce7c7230c7f"
 dependencies = [
  "proc-macro2",
  "quote",

@@ -246,9 +246,13 @@ fn get_task_dump_region(
         )));
     }
 
+    let base: *const Task = &tasks[index as usize];
+    let base: usize = base.addr();
+    let base: u32 = base as u32;
+
     let rval = if rindex == 0 {
         Some(abi::TaskDumpRegion {
-            base: &tasks[index as usize] as *const _ as u32,
+            base,
             size: size_of::<Task>() as u32,
         })
     } else {

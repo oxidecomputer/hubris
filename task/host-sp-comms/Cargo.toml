@@ -4,9 +4,7 @@ version = "0.1.0"
 edition = "2024"
 
 [dependencies]
-cfg-if.workspace = true
 corncobs.workspace = true
-cortex-m.workspace = true
 enum-map.workspace = true
 heapless.workspace = true
 hubpack.workspace = true

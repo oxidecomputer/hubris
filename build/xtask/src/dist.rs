@@ -11,9 +11,8 @@ use std::ops::Range;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use anyhow::{Context, Result, anyhow, bail};
+use anyhow::{Context, Result, anyhow, bail, ensure};
 use atty::Stream;
-use build_stack::get_max_stack;
 use indexmap::IndexMap;
 use multimap::MultiMap;
 use path_slash::{PathBufExt, PathExt};
@@ -23,7 +22,6 @@ use crate::{
     caboose_pos,
     config::{BuildConfig, CabooseConfig, Config, DEFAULT_RAM_NAME},
     sizes::load_task_size,
-    task_slot,
 };
 
 /// In practice, applications with active interrupt activity tend to use about
@@ -41,6 +39,13 @@ pub const DEFAULT_KERNEL_STACK: u32 = 1024;
 /// without breaking CI.
 ///
 /// # Changelog
+/// ## Version 14 - 2026-11-10
+/// Changed `TaskDesc.regions` from an array to a wrapper `struct`, which
+/// guarantees that values are sorted (but requires Humility to handle the new
+/// type when taking dumps).  Context:
+/// - https://github.com/oxidecomputer/humility/pull/755
+/// - https://github.com/oxidecomputer/hubris/pull/2760
+///
 /// ## Version 13 - 2026-10-21
 /// We never released v12, but have noticed some (old) regressions with respect
 /// to getting SPD data, as well as reworked how packrat is structured. Context:
@@ -66,7 +71,7 @@ pub const DEFAULT_KERNEL_STACK: u32 = 1024;
 /// the RoT inform the SP when measurements have been taken.  If Humility is
 /// unaware of this feature, the SP will reset itself repeatedly, which
 /// interferes with subsequent programming of auxiliary flash.
-const HUBRIS_ARCHIVE_VERSION: u32 = 13;
+const HUBRIS_ARCHIVE_VERSION: u32 = 14;
 
 /// `PackageConfig` contains a bundle of data that's commonly used when
 /// building a full app image, grouped together to avoid passing a bunch
@@ -277,7 +282,17 @@ impl PackageConfig {
         features: &[String],
     ) -> BuildConfig<'_> {
         let toml = &self.toml;
-        let mut args = vec!["--target".to_string(), toml.target.to_string()];
+        let mut args = vec![];
+
+        // If we're building for the host, don't pass in `--target` so that we
+        // use the host's target definition instead.
+        if toml.target != "host" {
+            args.extend_from_slice(&[
+                "--target".to_string(),
+                toml.target.to_string(),
+            ]);
+        }
+
         if no_default_features {
             args.push("--no-default-features".to_string());
         }
@@ -305,6 +320,13 @@ impl PackageConfig {
         let task_names =
             toml.tasks.keys().cloned().collect::<Vec<_>>().join(",");
         env.insert("HUBRIS_TASKS".to_string(), task_names);
+        if toml.target == "host" {
+            // Export an environment variable that says, "yes, I do really mean
+            // to be building for the host, and it is not something I've
+            // accidentally done". This is primarily intended to allow userlib
+            // builds for the host.
+            env.insert("HUBRIS_HOST_BUILD".to_string(), "1".to_string());
+        }
         env.insert(
             "HUBRIS_BUILD_VERSION".to_string(),
             format!("{}", toml.version),
@@ -411,6 +433,27 @@ impl PackageConfig {
         // a required configuration section is missing
         out.env
             .insert("HUBRIS_TASK_NAME".to_string(), task_name.to_string());
+
+        // Build a task-slot mapping as environment variables so that
+        // `userlib`'s `task_slot!` macro can extract them at compile time.
+        //
+        // - `slot` is the task-bound slot name/alias (e.g. `cpu_seq`)
+        // - `target` is the task's actual name (e.g. `gimlet_seq`)
+        // - `index` is the `target` task's index (e.g. `11`).
+        //
+        // `slot` is often the same as `target`, but `slot` names are used for
+        // exporting as they allow app manifests to abstract over different
+        // impls (e.g. `spi_driver2` on one board, `spi_driver3` on another).
+        for (slot, target) in &task_toml.task_slots {
+            let index = toml.tasks.get_index_of(target).ok_or_else(|| {
+                format!(
+                    "task {task_name} slot {slot} refers to unknown task \
+                     {target}"
+                )
+            })?;
+            out.env
+                .insert(format!("HUBRIS_TASK_SLOT_{slot}"), index.to_string());
+        }
 
         //
         // Expose any external memories that a task is using should the
@@ -627,6 +670,15 @@ pub fn package(
     } = flags;
     let cfg = PackageConfig::new(app_toml, verbose, edges)?;
 
+    // This is a limitation for now, we don't really do any real "dist" like
+    // things for host targets yet. We may do something more clever-er in the
+    // future.
+    ensure!(
+        cfg.toml.target != "host",
+        "Refusing to run `dist` commands against an on-host target. \
+        Use `xtask host-run` instead."
+    );
+
     // Verify that our dump configuration is correct (or absent)
     check_dump_config(&cfg.toml)?;
 
@@ -798,14 +850,31 @@ pub fn package(
             })
             .collect::<Result<_, _>>()?;
 
-        // Check stack sizes and resolve task slots in our linked files
+        // Check stack sizes, memory accesses, and local home-dir strings
         let mut possible_stack_overflow = vec![];
+        let mut bad_memory_access = vec![];
         for task_name in cfg.toml.tasks.keys() {
             if tasks_to_build.contains(task_name.as_str()) {
-                if task_can_overflow(&cfg.toml, task_name, verbose)? {
+                let f = cfg.img_file(task_name, image_name);
+                let config = asmcheck::Config::default();
+                let fns = asmcheck::extract_function_items(
+                    &f, verbose, &config,
+                )
+                .with_context(|| {
+                    format!(
+                        "Failed to get function items from task: {task_name}"
+                    )
+                })?;
+
+                if task_can_overflow(&fns, &cfg.toml, task_name, verbose)? {
                     possible_stack_overflow.push(task_name);
                 }
-                if task_contains_home(&cfg.toml, task_name)? {
+                if task_has_bad_memory_access(
+                    &fns, &cfg.toml, task_name, image_name, allocs,
+                )? {
+                    bad_memory_access.push(task_name);
+                }
+                if task_contains_home(&cfg, task_name, image_name)? {
                     if skip_path_check {
                         eprintln!(
                             "warning: task {task_name} contains your home \
@@ -820,14 +889,18 @@ pub fn package(
                         );
                     }
                 }
-
-                resolve_task_slots(&cfg, task_name, image_name)?;
             }
         }
         if !possible_stack_overflow.is_empty() {
             bail!(
                 "tasks may overflow: {possible_stack_overflow:?}; \
                  see logs above"
+            );
+        }
+        if !bad_memory_access.is_empty() {
+            bail!(
+                "tasks access memory outside of their allowed regions: \
+                 {bad_memory_access:?}; see logs above"
             );
         }
 
@@ -1430,12 +1503,13 @@ pub fn build_task_bindep(
 /// Returns `Ok(true)` if the given task contains the user's home directory
 ///
 /// This is useful for making sure builds are reproducible.
-fn task_contains_home(toml: &Config, task_name: &str) -> Result<bool> {
+fn task_contains_home(
+    cfg: &PackageConfig,
+    task_name: &str,
+    image_name: &str,
+) -> Result<bool> {
     // Open the statically-linked ELF file
-    let f = Path::new("target")
-        .join(&toml.name)
-        .join("dist")
-        .join(format!("{task_name}.tmp"));
+    let f = cfg.img_file(task_name, image_name);
     let data = std::fs::read(f).context("could not open ELF file")?;
     let dirs = directories::BaseDirs::new()
         .ok_or_else(|| anyhow!("could not get base directories"))?;
@@ -1452,17 +1526,13 @@ fn task_contains_home(toml: &Config, task_name: &str) -> Result<bool> {
 /// dispatch or function pointers; false positives are technically possible but
 /// unlikely if there's a logically unreachable section of the call graph.
 fn task_can_overflow(
+    fns: &asmcheck::FunctionReport,
     toml: &Config,
     task_name: &str,
     verbose: bool,
 ) -> Result<bool> {
-    let f = Path::new("target")
-        .join(&toml.name)
-        .join("dist")
-        .join(format!("{task_name}.tmp"));
-    let config = build_stack::Config::default();
-    let max_stack = get_max_stack(config, &toml.target, &f, verbose)
-        .with_context(|| {
+    let max_stack =
+        asmcheck::get_max_stack(fns, &toml.target).with_context(|| {
             format!("Failed getting max stack for task: {task_name}")
         })?;
     let max_depth: u64 = max_stack.iter().map(|(d, _)| *d).sum();
@@ -1491,6 +1561,159 @@ fn task_can_overflow(
     } else {
         Ok(false)
     }
+}
+
+/// Checks whether the given task accesses memory outside of its allowed regions
+///
+/// This only detects a simple pattern (a constant address loaded from a literal
+/// pool, then used as the base of a load or store), so false negatives are
+/// possible; false positives are also possible but are unlikely (they would
+/// require strangely-shaped code that trips up our simple static analyzer)
+fn task_has_bad_memory_access(
+    fns: &asmcheck::FunctionReport,
+    toml: &Config,
+    task_name: &str,
+    image_name: &str,
+    allocs: &Allocations,
+) -> Result<bool> {
+    // Collect regions owned by the task
+    let mut allowed = vec![];
+    for ranges in allocs.tasks[task_name].values() {
+        allowed.push(ranges.start()..ranges.end());
+    }
+    allowed.extend(
+        toml.extern_regions_for(task_name, image_name)?
+            .into_values(),
+    );
+
+    // Shared regions (peripherals and extratext) used by the task
+    let task = &toml.tasks[task_name];
+    for name in &task.uses {
+        let p = toml
+            .peripherals
+            .get(name)
+            .or_else(|| toml.extratext.get(name))
+            .ok_or_else(|| {
+                anyhow!("task {task_name} uses unknown region {name}")
+            })?;
+        allowed.push(p.address..p.address + p.size);
+    }
+    if let Some(caboose) = &toml.caboose
+        && caboose.tasks.iter().any(|t| t == task_name)
+        && let Some((_, r)) = &allocs.caboose
+    {
+        allowed.push(r.clone());
+    }
+
+    // Now that we've built the region list, find accesses outside of the
+    // allowed regions, grouped by function and sorted by instruction address.
+    let mut bad = vec![];
+    for f in fns.function_items.values() {
+        let memory_access = match &f.memory_access {
+            Ok(m) => m,
+            Err(ignore) => {
+                println!(
+                    "WARN: Ignoring memory accesses in {}, matching {}",
+                    f.name, ignore
+                );
+                continue;
+            }
+        };
+        let mut accesses = memory_access
+            .iter()
+            .filter(|(addr, _)| {
+                // Tasks can't have more than 8 memory regions due to MPU
+                // limitations, so it's fine to iterate over them!
+                !allowed.iter().any(|r| r.contains(*addr))
+            })
+            .flat_map(|(addr, v)| v.iter().map(move |a| (*addr, a)))
+            .collect::<Vec<_>>();
+        accesses.sort_by_key(|(_, a)| a.pc);
+        if !accesses.is_empty() {
+            bad.push((&f.name, accesses));
+        }
+    }
+    if bad.is_empty() {
+        return Ok(false);
+    }
+
+    // Try to give a helpful name to each bad address
+    let describe = |addr: u32| -> String {
+        // If the address is in the `[mmio]` peripheral region, then it should
+        // be accessed through one of the fine-grained regions generated from
+        // the register map, rather than the region as a whole.
+        if let Some(mmio) = &toml.mmio
+            && let Some(region) = toml.peripherals.get(&mmio.peripheral_region)
+            && (region.address..region.address + region.size).contains(&addr)
+        {
+            return if let Some((name, _)) =
+                toml.peripherals.iter().find(|(name, p)| {
+                    **name != mmio.peripheral_region
+                        && (p.address..p.address + p.size).contains(&addr)
+                }) {
+                format!("mmio peripheral '{name}' (missing from `uses`?)")
+            } else {
+                format!(
+                    "mmio region '{}', but not in any peripheral from {}",
+                    mmio.peripheral_region,
+                    mmio.register_map.display(),
+                )
+            };
+        }
+
+        if let Some((name, _)) = toml
+            .peripherals
+            .iter()
+            .find(|(_, p)| (p.address..p.address + p.size).contains(&addr))
+        {
+            return format!("peripheral '{name}' (missing from `uses`?)");
+        }
+        if let Some((name, _)) = toml
+            .extratext
+            .iter()
+            .find(|(_, p)| (p.address..p.address + p.size).contains(&addr))
+        {
+            return format!("extratext '{name}' (missing from `uses`?)");
+        }
+        if let Some((name, _)) = allocs
+            .tasks
+            .iter()
+            .find(|(_, m)| m.values().any(|r| r.contains(&addr)))
+        {
+            return format!("memory owned by task '{name}'");
+        }
+        if allocs.kernel.values().any(|r| r.contains(&addr)) {
+            return "kernel memory".to_owned();
+        }
+        if let Some((_, r)) = &allocs.caboose
+            && r.contains(&addr)
+        {
+            return "caboose (task not listed in `caboose.tasks`?)".to_owned();
+        }
+        "unknown region".to_owned()
+    };
+
+    println!(
+        "task {task_name} accesses memory outside of its allowed regions:"
+    );
+    // Print each bad access, then the (deduplicated) regions that they hit,
+    // annotating each access with the index of its region
+    let mut regions = indexmap::IndexSet::new();
+    for (function, accesses) in bad {
+        println!("  in {function}:");
+        for (addr, a) in accesses {
+            let (i, _) = regions.insert_full(describe(addr));
+            println!(
+                "    {:#010x}: {:<24} => {addr:#010x} [{i}]",
+                a.pc, a.instr
+            );
+        }
+    }
+    println!("  accessed regions:");
+    for (i, r) in regions.iter().enumerate() {
+        println!("    [{i}] {r}");
+    }
+    Ok(true)
 }
 
 /// Link a specific task
@@ -3200,67 +3423,6 @@ fn cargo_clean(names: &[&str], target: &str) -> Result<()> {
     }
 
     Ok(())
-}
-
-fn resolve_task_slots(
-    cfg: &PackageConfig,
-    task_name: &str,
-    image_name: &str,
-) -> Result<()> {
-    use scroll::{Pread, Pwrite};
-
-    let task_toml = &cfg.toml.tasks[task_name];
-
-    let task_bin = cfg.img_file(task_name, image_name);
-    let in_task_bin = std::fs::read(&task_bin)?;
-    let elf = goblin::elf::Elf::parse(&in_task_bin)?;
-
-    let mut out_task_bin = in_task_bin.clone();
-
-    for entry in task_slot::get_task_slot_table_entries(&in_task_bin, &elf)? {
-        let in_task_idx = in_task_bin.pread_with::<u16>(
-            entry.taskidx_file_offset as usize,
-            build_elf::get_endianness(&elf),
-        )?;
-
-        let target_task_name = match task_toml.task_slots.get(entry.slot_name) {
-            Some(x) => x,
-            _ => bail!(
-                "Program for task '{}' contains a task_slot named '{}', but it is missing from the app.toml",
-                task_name,
-                entry.slot_name
-            ),
-        };
-
-        let target_task_idx = match cfg
-            .toml
-            .tasks
-            .get_index_of(target_task_name)
-        {
-            Some(x) => x,
-            _ => bail!(
-                "app.toml sets task '{}' task_slot '{}' to task '{}', but no such task exists in the app.toml",
-                task_name,
-                entry.slot_name,
-                target_task_name
-            ),
-        };
-
-        out_task_bin.pwrite_with::<u16>(
-            target_task_idx as u16,
-            entry.taskidx_file_offset as usize,
-            build_elf::get_endianness(&elf),
-        )?;
-
-        if cfg.verbose {
-            println!(
-                "Task '{}' task_slot '{}' changed from task index {:#x} to task index {:#x}",
-                task_name, entry.slot_name, in_task_idx, target_task_idx
-            );
-        }
-    }
-
-    Ok(std::fs::write(task_bin, out_task_bin)?)
 }
 
 fn resolve_caboose_pos(
