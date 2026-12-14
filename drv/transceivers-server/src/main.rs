@@ -785,6 +785,13 @@ impl ServerImpl {
             }
         }
         self.disabled |= mask;
+    
+        // Start the error count over so a port that is re-enabled
+        // (by reinsertion or `ClearDisableLatch`) gets the full number of
+        // retries before it is disabled again.
+        for port in mask.to_indices() {
+            self.ports[port.0 as usize].consecutive_errors = 0;
+        }
         // We don't modify self.thermal_models here; that's left to
         // `update_thermal_loop`, which is in charge of communicating with
         // the `sensors` and `thermal` tasks.

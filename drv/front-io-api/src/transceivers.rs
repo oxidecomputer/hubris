@@ -714,9 +714,17 @@ enum Trace {
     #[count(skip)]
     None,
     /// We timed out while attempting to poll a port.
-    PollTimeout { port: PortLocation, status: u8 },
+    PollTimeout {
+        #[count(children)]
+        port: LogicalPort,
+        status: u8,
+    },
     /// A port was busy when we tried to start a transaction.
-    StillBusy { port: PortLocation, status: u8 },
+    StillBusy {
+        #[count(children)]
+        port: LogicalPort,
+        status: u8,
+    },
 }
 counted_ringbuf!(Trace, 16, Trace::None);
 
@@ -1127,8 +1135,12 @@ impl Transceivers {
             }
 
             if userlib::sys_get_timer().now >= deadline {
+                let port = port_loc
+                    .port
+                    .to_logical_port(port_loc.controller)
+                    .unwrap_lite();
                 ringbuf_entry!(Trace::PollTimeout {
-                    port: port_loc,
+                    port,
                     status: status_byte,
                 });
                 return Err(FpgaError::BusyTimeout);
@@ -1255,16 +1267,13 @@ impl Transceivers {
                 if !busy.is_set(port) {
                     continue;
                 }
+                let logical_port =
+                    port.to_logical_port(fpga_index).unwrap_lite();
                 ringbuf_entry!(Trace::StillBusy {
-                    port: PortLocation {
-                        controller: fpga_index,
-                        port,
-                    },
+                    port: logical_port,
                     status: status_all.status[port.0 as usize],
                 });
                 physical_failure.get_mut(fpga_index).set(port);
-                let logical_port =
-                    port.to_logical_port(fpga_index).unwrap_lite();
                 failure_types.0[logical_port.0 as usize] =
                     FpgaI2CFailure::I2CTransactionTimeout;
             }
@@ -1342,10 +1351,7 @@ impl Transceivers {
                 // cast status byte into a type
                 let failure = if timed_out.is_set(port) {
                     ringbuf_entry!(Trace::PollTimeout {
-                        port: PortLocation {
-                            controller: fpga_index,
-                            port,
-                        },
+                        port: port.to_logical_port(fpga_index).unwrap_lite(),
                         status: status_all.status[port.0 as usize],
                     });
                     FpgaI2CFailure::I2CTransactionTimeout
