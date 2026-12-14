@@ -43,8 +43,10 @@ pub enum AssistOp {
 /// Operations that are performed by the test-suite
 #[derive(FromPrimitive)]
 pub enum SuiteOp {
-    /// Run a case, replying before it starts (`usize -> ()`).
+    /// Run a case, replying before it starts (`u32 -> ()`).
     RunCase = 3,
+    /// Returns the number of cases (`() -> u32`).
+    CaseCount = 4,
 }
 
 /// Operations that are performed by the test-runner

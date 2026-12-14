@@ -142,6 +142,7 @@ enum Trace {
     },
     DemcrWriteError,
     DfsrReadError,
+    DfsrWriteError,
     Dfsr(Dfsr),
     DhcsrWriteError,
     DidNotHalt {
@@ -164,10 +165,8 @@ enum Trace {
     InvalidateSpMeasurement,
     LimitRemaining(u32),
     MeasuredSp {
-        success: bool,
         delta_t: u32,
     },
-    MeasureFailed,
     SharedState(u32),
     Digest(usize, [u8; 8]),
     ReadbackFailure,
@@ -180,7 +179,6 @@ enum Trace {
     RecordMeasurementFailed,
     Resumed,
     ResumeFail,
-    SetupSwdOk,
     SpJtagDetectFired,
     SpResetAsserted,
     SpResetFired,
@@ -188,16 +186,70 @@ enum Trace {
     SwdSetupFail,
     SwdSetupOk,
     TimerHandlerError(SpCtrlError),
-    VcCoreResetNotCaught,
     WaitingForSpHalt {
         timeout: u32,
     },
     WrotePcRegisterFail,
     WroteSpRegisterFail,
     TokenWriteFail(Ack),
+    BootStateReadError {
+        addr: u32,
+    },
+    CoreRegReadError(Reg),
+    UnexpectedOptionBytes {
+        optsr: u32,
+        prar1: u32,
+        prar2: u32,
+    },
+    UnexpectedBootState {
+        vtor: u32,
+        pc: u32,
+        sp: u32,
+    },
+    DebugStateAccessError {
+        addr: u32,
+    },
+    UnexpectedDebugState {
+        addr: u32,
+        data: u32,
+    },
+    DwtCatchHit {
+        comparator: u8,
+    },
+    UnexpectedHalt {
+        vtor: u32,
+        pc: u32,
+    },
+    UnexpectedReset,
+    ResetDuringEndoscope,
+    DhcsrReadError(Ack),
+    BankSwapped,
+    EndDebugFailed,
+    RecoveringSp,
+    RecoverSpFailed,
+    RecoverSpSkippedDongle,
+    SwdError(SpCtrlError),
+    ResetIntoDebugHalt(ResetPhase),
 }
 
 ringbuf!(Trace, 128, Trace::None);
+
+/// Reset phases of `measure_sp_and_record()`
+#[derive(Copy, Clone, PartialEq)]
+enum ResetPhase {
+    /// First reset: discards firmware changes before halt
+    Clean,
+    /// Second reset: for endoscope measurement
+    Measure,
+    /// Third reset: exits endoscope and enters firmware
+    Boot,
+}
+
+impl From<SpCtrlError> for Trace {
+    fn from(e: SpCtrlError) -> Self {
+        Self::SwdError(e)
+    }
+}
 
 task_slot!(SYSCON, syscon_driver);
 task_slot!(GPIO, gpio_driver);
@@ -278,10 +330,105 @@ const PARK_VAL: u8 = 1 << PARK_BIT;
 // de-assertion is not bounded.
 const WAIT_FOR_HALT_MS: u64 = 500;
 
+// How many times to repeat a transfer that the SP is not ready for. We talk to
+// the SP while holding it in reset, so we must give up at some point.
+//
+// In practice, the only time we ever see a retry has been a narrow window when
+// applying a bank swap to revert an SP update (when the SP watchdog running on
+// the RoT has not been cancelled).  This number has been tuned to allow that to
+// proceed.
+const MAX_RETRIES: u32 = 40_000;
+
 // Debug Interface from Armv7 Architecture Manual chapter C-1
 mod armv7debug;
 
-use armv7debug::{DCRDR, DCRSR, Demcr, Dfsr, Dhcsr, DpAddressable, Reg, VTOR};
+use armv7debug::{
+    DCRDR, DCRSR, Demcr, Dfsr, Dhcsr, DpAddressable, FP_CTRL, Reg, VTOR, cti,
+    dwt,
+};
+
+/// The ranges we will cover with DWT program counter watchpoints.
+///
+/// These watchpoints are intended to catch a firmware that sets SECURITY=1,
+/// which would vector through the secure ROM bootloader, which causes our
+/// VCATCH to never trigger, and then into the user firmware. We sprinkle
+/// program counter watchpoints everywhere† user code could run, and these
+/// watchpoints still work in SECURITY=1, unless SWD is fully disabled (which
+/// we would notice).
+///
+/// We *don't* actually set watchpoints in the secure bootloader region, we've
+/// found it typically soft-locks the system, and can be rescued, but was
+/// deemed not worth it because once user code is eventually executed we'll
+/// catch it anyway. It also generally left SWD disabled, which is still a
+/// "FAIL" for measurement, but doesn't give us much info to go on.
+///
+/// DWT program counter watchpoints do experimentally seem to have some "lag":
+/// we've observed 3-5 instructions being retired AFTER a watchpoint was hit,
+/// which leaves some window for code to execute. We do not believe that there
+/// is any sequence of <= 5 instructions that can evade the eventual halt which
+/// allows for RoT observation.
+///
+/// †: We don't cover some regions code COULD run from, like FMC NOR/PSRAM, or
+/// SDRAM, but these are disabled at reset (so user code can't start there),
+/// and enabling them takes code running from a covered range first.
+const DWT_CATCH: [DwtRange; dwt::COMPARATORS] = [
+    // 0x0000_0000-0x0FFF_FFFF: ITCM and FLASH
+    DwtRange::new(0x0000_0000, 28),
+    // 0x1000_0000-0x100F_FFFF: Undocumented SRAM1-3 alias
+    //
+    // This is listed as "RESERVED" in RM0433 (our part), but these aliases are
+    // documented in RM0399 (a similar part, potentially the same die), as used
+    // for the Cortex-M4 core. We experimentally tested these aliases and found
+    // them to be functional.
+    //
+    // Executing from SRAM1-3 requires enabling via RCC_AHB2ENR and shouldn't
+    // be possible from reset, but we can cover it anyway, so we do.
+    DwtRange::new(0x1000_0000, 20),
+    // 0x2000_0000-0x3FFF_FFFF: All SRAM regions
+    //
+    // As above, some of these regions require RCC enabling after reset, which
+    // shouldn't be possible, but we can cover them all easily. However this
+    // also includes ranges like DTCM/AXI SRAM, which we definitely DO want to
+    // always cover as they are viable execution choices.
+    DwtRange::new(0x2000_0000, 29),
+    // 0x8000_0000-0xBFFF_FFFF: External devices (FMC NAND and QUADSPI)
+    //
+    // Again, these are off by default, and would require enabling, but we
+    // cover them defensively anyway.
+    DwtRange::new(0x8000_0000, 30),
+];
+
+/// An address range to cover with DWT watchpoints
+///
+/// This matches the format used by the DWT configuration registers. Ranges are
+/// specified using a base address and a mask. The mask specifies how many of
+/// the least significant bits are ignored.
+///
+/// For example, `{ base: 0x0001_0000, mask_bits: 16 }` would cover the range
+/// `0x0001_0000` to `0x0001_FFFF`, as the lowest 16 bits are ignored.
+#[derive(Copy, Clone)]
+struct DwtRange {
+    base: u32,
+    mask_bits: u32,
+}
+
+impl DwtRange {
+    /// Creates a new [`DwtRange`].
+    ///
+    /// See the type docs for details.
+    ///
+    /// Panics unless `base` is aligned to the range's size, as the
+    /// comparator's behavior is UNPREDICTABLE if `DWT_COMP` has any of the
+    /// masked bits set according to Armv7-M-Debug spec, under "Comparator
+    /// behavior for data address matching".
+    ///
+    /// Intended to be used as const values at compile time.
+    const fn new(base: u32, mask_bits: u32) -> Self {
+        assert!(mask_bits < 32);
+        assert!(base & ((1 << mask_bits) - 1) == 0);
+        Self { base, mask_bits }
+    }
+}
 
 #[derive(Copy, Clone, PartialEq)]
 enum Port {
@@ -417,6 +564,17 @@ enum SwdState {
         /// Marks whether SWD has been initialized
         init: bool,
     },
+}
+
+/// Internal structure used to check the state of a debug register
+#[derive(Copy, Clone)]
+struct DebugRegCheck {
+    /// Debug register address to read
+    addr: u32,
+    /// bit mask to apply after reading
+    mask: u32,
+    /// Expected value
+    expected: u32,
 }
 
 struct ServerImpl {
@@ -691,6 +849,9 @@ impl NotificationHandler for ServerImpl {
                         let r = self.swap_sp_slot();
                         // r.is_err() is potential bad. See comment above.
                         ringbuf_entry!(Trace::WatchdogSwap(r));
+                        if r.is_err() {
+                            self.recover_sp();
+                        }
                         // Force next user to re-initialize the SWD interface.
                         self.next_use_must_setup_swd();
                     }
@@ -711,23 +872,30 @@ impl NotificationHandler for ServerImpl {
             //  de-asserted so that the SP_RESET that also fired could be
             //  handled successfully.
             ringbuf_entry!(Trace::SpResetFired);
-            if matches!(self.state, SwdState::Connected { .. })
-                && !self.do_handle_sp_reset()
-            {
-                // If handling the SP reset failed, clear the attestation log
-                ringbuf_entry!(Trace::InvalidateSpMeasurement);
-                self.invalidate_sp_measurement();
+            let connected = matches!(self.state, SwdState::Connected { .. });
+            let measure_success = connected && self.do_handle_sp_reset();
+            if !measure_success {
+                // We invalidated our previous measurement before we
+                // started so there's no need to do that clean up again.
+                //
+                // `do_handle_sp_reset` will toggle `SP_RESET` which may
+                // look like another interrupt. We can't guarantee that
+                // error paths may have cleaned that up so explicitly
+                // clear the reset edge and clear any pending interrupt.
+                //
+                // Note `sys_irq_control_clear_pending` also re-enables
+                // the interrupt in addition to clearing.
+                self.clear_sp_reset_edge();
+                sys_irq_control_clear_pending(
+                    notifications::SP_RESET_IRQ_MASK,
+                    true,
+                );
+            } else {
+                // `do_handle_sp_reset` should have taken care of any
+                // extra clearing. It's safe to just re-enable our interrupt.
+                sys_irq_control(notifications::SP_RESET_IRQ_MASK, true);
             }
             self.next_use_must_setup_swd();
-
-            // Squelch the interrupts generated by this handler's toggling of
-            // SP_RESET.
-            self.gpio
-                .pint_clear(ROT_TO_SP_RESET_L_IN_PINT_SLOT, PintFlag::Falling);
-            sys_irq_control_clear_pending(
-                notifications::SP_RESET_IRQ_MASK,
-                true,
-            );
 
             ringbuf_entry!(Trace::EndOfNotificationHandler);
         }
@@ -965,7 +1133,7 @@ impl ServerImpl {
     }
 
     fn swd_read(&mut self, port: Port, reg: RawSwdReg) -> Result<u32, Ack> {
-        loop {
+        for _ in 0..MAX_RETRIES {
             let result = self.swd_transfer_cmd(port, reg);
 
             match result {
@@ -991,6 +1159,7 @@ impl ServerImpl {
 
             return ret.ok_or(Ack::Fault);
         }
+        Err(Ack::Wait)
     }
 
     fn swd_dongle_detected(&self) -> bool {
@@ -1035,7 +1204,7 @@ impl ServerImpl {
         reg: RawSwdReg,
         val: u32,
     ) -> Result<(), Ack> {
-        loop {
+        for _ in 0..MAX_RETRIES {
             let result = self.swd_transfer_cmd(port, reg);
 
             if let Err(e) = result {
@@ -1053,6 +1222,7 @@ impl ServerImpl {
             self.swd_finish();
             return Ok(());
         }
+        Err(Ack::Wait)
     }
 
     fn swd_write_ap_reg(
@@ -1264,18 +1434,27 @@ impl ServerImpl {
             DP_CTRL_CDBGPWRUPREQ,
         )?;
 
-        loop {
+        for _ in 0..MAX_RETRIES {
             let r = self.swd_read(Port::DP, RawSwdReg::DpRead(DpRead::Ctrl))?;
             if r & DP_CTRL_CDBGPWRUPACK == DP_CTRL_CDBGPWRUPACK {
-                break;
+                return Ok(());
             }
         }
 
-        Ok(())
+        Err(Ack::Wait)
     }
 
     /// Swaps the currently-active SP slot
     fn swap_sp_slot(&mut self) -> Result<(), Ack> {
+        // We've seen issues where reading `OPTSR_CUR` may return `WAIT`
+        // for a number of cycles. We don't have a good explanation for
+        // what conditions cause this to happen but halting the CPU before
+        // doing the swap seems to make the problem not occur.
+        //
+        // We don't check the error here in case the CPU is somehow really
+        // wedged and we can't actually halt. We reset the SP at
+        // tne end of the function to hopefully have recovered.
+        let _ = self.do_halt();
         // All registers and constants are within the FLASH peripheral block, so
         // I'm going to skip prefixing everything with `FLASH_`.
 
@@ -1347,141 +1526,64 @@ impl ServerImpl {
         self.gpio.set_val(ROT_TO_SP_RESET_L_IN, Value::One); // should be a no-op
     }
 
-    // The SP is halted at its reset vector.
-    fn sp_measure_fast(&mut self) -> Result<[u8; 256 / 8], ()> {
-        // write program entry address to PC (R15)
-        // write top-of-stack address to MSP (R13)
-        // write start of image/vector table address(0x20000000) to VTOR (at 0xe000ed08)
-        // write the program to RAM
-        // write DHCSR to RUN (MATIC + C_DEBUGEN)
-        // poll for S_HALT or timeout
-
-        // Search st.com for document "PM0253". Section 2.4.4 describes
-        // the STM32H753 vector table.
-        //
-        // The `endoscope` image has the vector table at offset 0. When loaded
-        // into the SP, that table will be at `endoscope::LOAD` and the SP's
-        // `VTOR` register will be set to that address prior to the SP being
-        // released from reset. Addresses in the vector table are absolute
-        // runtime values.
-        //
-        // The first u32 in the `endoscope` image is the initial stack pointer
-        // value. The second u32 is the initial program counter, a.k.a. the
-        // reset vector.
-
-        const_assert!(ENDOSCOPE_BYTES.len() > 2 * 1024);
-
-        // Set SP's Program Counter
-        let sp_reset_vector =
-            slice_to_le_u32(&ENDOSCOPE_BYTES[4..=7]).unwrap_lite();
-        if self
-            .do_write_core_register(Reg::Dr, sp_reset_vector)
-            .is_err()
-        {
-            ringbuf_entry!(Trace::WrotePcRegisterFail);
-            return Err(());
-        }
-
-        // Set SP's Stack Pointer
-        let sp_initial_sp =
-            slice_to_le_u32(&ENDOSCOPE_BYTES[0..=3]).unwrap_lite();
-        if self.do_write_core_register(Reg::Sp, sp_initial_sp).is_err() {
-            ringbuf_entry!(Trace::WroteSpRegisterFail);
-            return Err(());
-        }
-
-        // Set VTOR - Set vector table base address
-        if self
-            .write_single_target_addr(VTOR, endoscope::LOAD)
-            .is_err()
-        {
-            ringbuf_entry!(Trace::CannotWriteVtor);
-            return Err(());
-        }
-
-        // Write the endoscope program into the SP RAM
-        let start = sys_get_timer().now;
-        if self
-            .swd_bulk_write(endoscope::LOAD, ENDOSCOPE_BYTES)
-            .is_err()
-        {
-            ringbuf_entry!(Trace::InjectionFailed);
-            return Err(());
-        }
-        // log the injection time which can still be improved.
-        let now = sys_get_timer().now;
-        ringbuf_entry!(Trace::Injected {
-            start: endoscope::LOAD,
-            length: ENDOSCOPE_BYTES.len(),
-            delta_t: (now.saturating_sub(start)) as u32
-        });
-
-        // Resume execution by turning off DHCSR_C_HALT
-        if let Err(e) = self.dp_write_bitflags::<Dhcsr>(Dhcsr::resume()) {
-            ringbuf_entry!(Trace::AckErr(e));
-            return Err(());
-        }
-
-        // It takes about 0.25 seconds (236 RoT systicks) for `endoscope` to run.
-        // Allow about twice that time for the measurement to complete.
-        // endoscope executes a BKPT instruction on completion.
-        // We observe an S_HALT state if all goes well.
-        // Otherwise, time out due to not halting as expected,
-        // or faulting before setting the proper shared state
-        // result in returning failures.
-
-        // Note: If you are doing manual testing and initiating a measurement by pushing an "SP
-        // RESET" button, you can induce a failure to measure by holding down the reset button for
-        // longer than this timeout. So, unless that is what you want, release the button before
-        // 0.5 seconds is up.
-        if self.wait_for_sp_halt(WAIT_FOR_HALT_MS).is_err() {
-            // If a human is holding down a physical reset button then
-            // SP_RESET may have never been released.
-            let sp_reset_state = self.gpio.read_val(ROT_TO_SP_RESET_L_IN);
-            ringbuf_entry!(Trace::DidNotHalt { sp_reset_state });
-            return Err(());
-        };
-
-        let mut shared = Shared {
-            state: State::Preboot as u32,
-            digest: [0u8; 32],
-        };
-
-        if self
-            .read_buf_from_addr(endoscope::SHARED, shared.as_mut_bytes())
-            .is_err()
-        {
-            ringbuf_entry!(Trace::ReadBufFail);
-            return Err(());
-        }
-
-        ringbuf_entry!(Trace::SharedState(shared.state));
-        if shared.state != (State::Done as u32) {
-            return Err(());
-        }
-
-        for (i, chunk) in shared.digest.as_chunks::<8>().0.iter().enumerate() {
-            ringbuf_entry!(Trace::Digest(i, *chunk));
-        }
-
-        Ok(shared.digest)
-    }
-
     // C1.6 Debug system registers
     fn do_write_core_register(
         &mut self,
         register: Reg,
         value: u32,
     ) -> Result<(), SpCtrlError> {
+        let mask = match register {
+            Reg::Sp => {
+                // Lower two bits of SP must be zero or we get
+                // UNPREDICTABLE behavior
+                !3
+            }
+            Reg::Dr => {
+                // The lowest bit of a PC is typically used for Thumb transtiion
+                // but that is _not_ allowed for DR and doing so causes
+                // UNPREDICTABLE behavior
+                !1
+            }
+            _ => !0,
+        };
+
+        // Ideally we would error out of any of these bits were set but our
+        // PC always comes with the thumb bit set so just do the masking here.
+        let value = value & mask;
+
         self.write_single_target_addr(DCRDR, value)
             .map_err(SpCtrlError::from)?;
         self.write_single_target_addr(DCRSR, register as u32 | (1u32 << 16))
             .map_err(SpCtrlError::from)?;
+        self.wait_for_regrdy()?;
 
+        // Read back the register to make sure it was written correctly.
+        if self.do_read_core_register(register)? != value {
+            return Err(SpCtrlError::Fault);
+        }
+        Ok(())
+    }
+
+    fn do_read_core_register(
+        &mut self,
+        register: Reg,
+    ) -> Result<u32, SpCtrlError> {
+        self.write_single_target_addr(DCRSR, register as u32)
+            .map_err(SpCtrlError::from)?;
+        self.wait_for_regrdy()?;
+        self.read_dcrdr().map_err(SpCtrlError::from)
+    }
+
+    /// Fails if the SP has not stayed halted
+    fn wait_for_regrdy(&mut self) -> Result<(), SpCtrlError> {
         const RETRY_LIMIT: u32 = 10;
         let mut limit = RETRY_LIMIT;
         loop {
             let dhcsr = self.dp_read_bitflags::<Dhcsr>()?;
+            if !dhcsr.is_still_halted() {
+                ringbuf_entry!(Trace::Dhcsr(dhcsr));
+                return Err(SpCtrlError::Fault);
+            }
             if dhcsr.is_regrdy() {
                 // Trace retries used
                 if limit != RETRY_LIMIT {
@@ -1496,26 +1598,6 @@ impl ServerImpl {
             limit -= 1;
             hl::sleep_for(1);
         }
-    }
-
-    /// Measure the current SP Hubris Image.
-    /// The SP reset vector has been trapped and
-    /// the SP is halted.
-    fn do_measure_sp(&mut self) -> Result<[u8; 256 / 8], ()> {
-        // For Hubris on the STM32H7, The FWID includes 0xff padding to
-        // the end of the flash bank.
-
-        // Time the code injection injection, calculation,
-        // and readout of the FWID.
-        let start = sys_get_timer().now;
-        let measurement_result = self.sp_measure_fast();
-
-        ringbuf_entry!(Trace::MeasuredSp {
-            success: measurement_result.is_ok(),
-            delta_t: (sys_get_timer().now.saturating_sub(start)) as u32
-        });
-
-        measurement_result
     }
 
     fn read_buf_from_addr(
@@ -1613,24 +1695,28 @@ impl ServerImpl {
         ringbuf_entry!(Trace::DoHalt);
         self.dp_write_bitflags::<Dhcsr>(Dhcsr::halt())
             .map_err(SpCtrlError::from)?;
-        self.wait_for_sp_halt(WAIT_FOR_HALT_MS)
+        self.wait_for_sp_halt(WAIT_FOR_HALT_MS).map(drop)
     }
 
-    fn wait_for_sp_halt(&mut self, timeout: u64) -> Result<(), SpCtrlError> {
+    /// Returns every `DHCSR` bit seen set while waiting, because reading the
+    /// register clears its sticky bits
+    fn wait_for_sp_halt(&mut self, timeout: u64) -> Result<Dhcsr, SpCtrlError> {
         ringbuf_entry!(Trace::WaitingForSpHalt {
             timeout: timeout as u32
         });
         let start = sys_get_timer().now;
         let deadline = start.wrapping_add(timeout);
+        let mut seen = Dhcsr::empty();
         loop {
             match self.dp_read_bitflags::<Dhcsr>() {
                 Ok(dhcsr) => {
+                    seen |= dhcsr;
                     if dhcsr.is_halted() {
                         ringbuf_entry!(Trace::Halted {
                             delta_t: (sys_get_timer().now.saturating_sub(start))
                                 as u32
                         });
-                        return Ok(());
+                        return Ok(seen);
                     }
                 }
                 Err(e) => {
@@ -1689,21 +1775,34 @@ impl ServerImpl {
 
         ringbuf_entry!(Trace::SpResetAsserted);
 
+        // Invalidate our measurement right now. It's not good practice to keep
+        // a measurement around that we know may be incorrect.
+        self.invalidate_sp_measurement();
+
         // This notification handler should be compatible with watchdog but will
         // result in the invalidation of any dumps held in the SP if successful.
 
         // TODO: confirm that bank-flipping SP update watchdog is working.
 
-        if self.do_setup_swd().is_ok() {
-            ringbuf_entry!(Trace::SetupSwdOk);
-        } else {
-            // We may have interrupted dumper or watchdog activity.
+        if self.swd_dongle_detected() {
+            ringbuf_entry!(Trace::DongleDetected);
             return false; // Cannot make the required measurement.
         }
 
         let out = self.reset_and_measure_sp();
         self.swd_finish();
         out.is_ok()
+    }
+
+    /// Called while `SP_RESET` is asserted.
+    /// Prepares SWD and initializes any registers that are not guaranteed
+    /// to be reset by `SP_RESET`. On success the SP has `DHCSR.C_DEBUGEN`
+    /// set.
+    fn prepare_and_halt(&mut self) -> Result<(), Trace> {
+        self.do_setup_swd()?;
+        self.clear_debug_state()?;
+        self.enable_halting_debug()?;
+        Ok(())
     }
 
     /// Resets the SP, forcing it to come up in debug halted state
@@ -1713,73 +1812,440 @@ impl ServerImpl {
     /// - `DEMCR.VC_CORERESET` enables vector catch on the reset exception
     ///
     /// When the reset pin is released, we wait for a hard-coded timeout for
-    /// `DFSR.HALTED` to be set to 1.
+    /// `DHCSR.S_HALT` to be set to 1.
     ///
-    /// If this function returns `Ok(())`, then the SP should be in debug halt;
-    /// `DHCSR.C_DEBUGEN` and `DFSR.HALTED` should be set.
-    ///
-    /// If it returns an error, then the `DHCSR.C_DEBUGEN` bit is cleared, and
-    /// the SP should be assumed to be running.
+    /// If this function returns `Ok`, then the SP is in debug halt and is about
+    /// to start the image in the active flash bank.  The value is whether the
+    /// banks are swapped.
     ///
     /// In all cases, the reset line is not asserted when this function returns.
-    /// Additionally, `DEMCR.VC_CORERESET` is always cleared, so future resets
-    /// will not trigger a vector catch.
-    #[allow(clippy::result_unit_err)]
-    fn reset_into_debug_halt(&mut self) -> Result<(), ()> {
+    ///
+    /// After this function completes, the caller must call `end_debug`
+    /// (on `Ok`) or `recover_sp` (on `Err`) to avoid leaving the SP halted
+    /// after reset.
+    fn reset_into_debug_halt(
+        &mut self,
+        phase: ResetPhase,
+    ) -> Result<bool, Trace> {
+        // Note which reset phase we are in
+        ringbuf_entry!(Trace::ResetIntoDebugHalt(phase));
+
         // Asserting SP_RESET for >1ms here works.
         self.sp_reset_enter();
         hl::sleep_for(1);
 
-        // Enable halting debug
-        if self.dp_write_bitflags::<Dhcsr>(Dhcsr::resume()).is_err() {
-            // If the write fails, then attempt to undo it
-            ringbuf_entry!(Trace::DhcsrWriteError);
-            self.disable_halting_debug();
-            return Err(());
-        }
+        // SP firmware can take over the SWD pins, so we only know that we are
+        // talking to the debug port while the SP is in reset.
+        self.next_use_must_setup_swd();
 
-        // Enable vector catch
-        if self
-            .dp_write_bitflags::<Demcr>(Demcr::VC_CORERESET)
-            .is_err()
-        {
-            ringbuf_entry!(Trace::DemcrWriteError);
-            self.disable_halting_debug();
-            self.disable_vector_catch();
-            return Err(());
-        }
+        // Keep the reset line unasserted before leaving this function
+        let ready = self.prepare_and_halt();
         self.sp_reset_leave();
+        ready?;
 
         // 500ms max wait allows for testing using manual reset button.
         // Typical wait looks to be 5ms.
-        let halted = self.wait_for_sp_halt(WAIT_FOR_HALT_MS);
+        self.wait_for_sp_halt(WAIT_FOR_HALT_MS)?;
 
-        // We always disable vector catch, because we want the next reset to
-        // proceed as usual.
-        self.disable_vector_catch();
-        let out = match halted {
-            Ok(()) => {
-                // Check that RESET was caught; if we halted for some other
-                // reason (or can't read DFSR), then that's a bad sign.
-                match self.dp_read_bitflags::<Dfsr>() {
-                    Ok(dfsr) if dfsr.is_vcatch() => Ok(()),
-                    Ok(dfsr) => {
-                        ringbuf_entry!(Trace::Dfsr(dfsr));
-                        ringbuf_entry!(Trace::VcCoreResetNotCaught);
-                        Err(())
-                    }
-                    Err(_) => {
-                        ringbuf_entry!(Trace::DfsrReadError);
-                        Err(())
-                    }
-                }
-            }
-            Err(_) => Err(()),
-        };
-        if out.is_err() {
-            self.disable_halting_debug();
+        // Ensure that DWT's program counter watchpoints are still configured
+        // and armed, AND that they were never hit, which would signal an image
+        // that attempted to dodge our VCATCH halt.
+        //
+        // This comes before the halt reason check to give a more specific
+        // trace error.
+        if let Some(comparator) = self.check_dwt_catch()? {
+            return Err(Trace::DwtCatchHit { comparator });
         }
-        out
+
+        // Check that RESET was caught; if we halted for some other
+        // reason (or can't read DFSR), then that's a bad sign.
+        self.check_halt_reason(Dfsr::VCATCH)?;
+        self.check_debug_state()?;
+
+        // Now that we know the system is halted by vcatch, disable DWT program
+        // counter watchpoints, otherwise endoscope will immediately hit them.
+        self.disarm_dwt_catch()?;
+
+        self.check_boot_state()?;
+        let swapped = self.check_option_bytes()?;
+
+        // That edge was ours; from here on, an edge is someone else's reset.
+        self.clear_sp_reset_edge();
+        self.check_still_halted()?;
+        Ok(swapped)
+    }
+
+    /// Enables vector catch and disables the other debug logic that can halt
+    /// or restart the core
+    ///
+    /// SP firmware can write these registers and a pin reset does not clear
+    /// them (RM0433, "System reset").  Call this with the SP in reset, so that
+    /// nothing else can change them.  RM0433 does not document any way that the
+    /// system CTI, ETM or DBGMCU could halt or restart the core, except
+    /// through its own CTI.
+    fn clear_debug_state(&mut self) -> Result<(), Trace> {
+        let mut do_write = |addr, data| {
+            self.write_single_target_addr(addr, data)
+                .map_err(|_| Trace::DebugStateAccessError { addr })
+        };
+
+        // If we fail below, the SP must not halt when it leaves reset
+        do_write(Dhcsr::ADDRESS, Dhcsr::end_debug().bits())?;
+        do_write(Demcr::ADDRESS, Demcr::measuring().bits())?;
+        do_write(cti::ITTRIGOUT, 0)?;
+        do_write(cti::ITCTRL, 0)?;
+        do_write(cti::CONTROL, 0)?;
+        do_write(cti::APPCLEAR, 0xF)?;
+        do_write(cti::INTACK, 0xFF)?;
+        // KEY set, ENABLE clear
+        do_write(FP_CTRL, 0b10)?;
+
+        // Configure DWT watchpoints to catch the program counter going rogue.
+        // This protects against an image with SECURITY=1 which will ignore our
+        // configured VCATCH.
+        //
+        // NOTE: this requires `Demcr->TRCENA` to be set, which
+        // `Demcr::measuring()` enables above.
+        for (i, range) in DWT_CATCH.iter().enumerate() {
+            do_write(dwt::COMP[i], range.base)?;
+            do_write(dwt::MASK[i], range.mask_bits)?;
+            do_write(dwt::FUNCTION[i], dwt::FUNCTION_PC_MATCH)?;
+        }
+        do_write(Dfsr::ADDRESS, Dfsr::events().bits())?;
+
+        self.check_debug_state()?;
+        self.check_dwt_comparators()?;
+        // Any dwt catch here is stale and can be ignored.
+        let _ = self.check_dwt_catch()?;
+        self.check_halt_reason(Dfsr::empty())
+    }
+
+    /// Sanity check: make sure we have enough DWT comparators to cover the
+    /// address patterns we want to watch. This should always succeed on the
+    /// STM32H7.
+    fn check_dwt_comparators(&mut self) -> Result<(), Trace> {
+        // CTRL->NUMCOMP contains the number of comparator channels.
+        let addr = dwt::CTRL;
+        let data = self
+            .read_single_target_addr(addr)
+            .map_err(|_| Trace::DebugStateAccessError { addr })?;
+        let supported = (data >> dwt::CTRL_NUMCOMP_SHIFT) as usize;
+        if supported < DWT_CATCH.len() {
+            return Err(Trace::UnexpectedDebugState { addr, data });
+        }
+        Ok(())
+    }
+
+    /// Check all DWT comparators.
+    ///
+    /// Checks that every comparator is still set to its range from `DWT_CATCH`
+    /// and still armed, and returns the first comparator (if any) whose
+    /// "matched" flag was set. Reading clears any "matched" flags.
+    fn check_dwt_catch(&mut self) -> Result<Option<u8>, Trace> {
+        let mut matched = None;
+        for (i, range) in DWT_CATCH.iter().enumerate() {
+            // All comparators should still have the same base addr we set
+            // them to watch
+            self.check_debug_reg(DebugRegCheck {
+                addr: dwt::COMP[i],
+                mask: !0,
+                expected: range.base,
+            })?;
+            // All comparators should still have the same addr range mask we
+            // set them to watch
+            self.check_debug_reg(DebugRegCheck {
+                addr: dwt::MASK[i],
+                mask: dwt::MASK_MASK,
+                expected: range.mask_bits,
+            })?;
+            // All comparators should be armed. If there was a match, store it
+            // to be returned.
+            let function = self.check_debug_reg(DebugRegCheck {
+                addr: dwt::FUNCTION[i],
+                mask: dwt::FUNCTION_FUNCTION,
+                expected: dwt::FUNCTION_PC_MATCH,
+            })?;
+            if function & dwt::FUNCTION_MATCHED != 0 {
+                matched = matched.or(Some(i as u8));
+            }
+        }
+        Ok(matched)
+    }
+
+    /// Attempt to disarm the catch-all comparators.
+    ///
+    /// Always attempts to disarm all comparators. Returns `Ok(())` if all
+    /// writes were successful.
+    ///
+    /// On failure, returns the error for the first comparator that could not be
+    /// written.
+    ///
+    /// Needs `DEMCR.TRCENA` set.
+    fn disarm_dwt_catch(&mut self) -> Result<(), Trace> {
+        let mut result = Ok(());
+        for addr in dwt::FUNCTION {
+            if self.write_single_target_addr(addr, 0).is_err() {
+                result = result.and(Err(Trace::DebugStateAccessError { addr }));
+            }
+        }
+        result
+    }
+
+    /// Reads back non-DWT registers written by `clear_debug_state`
+    fn check_debug_state(&mut self) -> Result<(), Trace> {
+        self.check_debug_reg(DebugRegCheck {
+            addr: Demcr::ADDRESS,
+            mask: Demcr::all().bits(),
+            expected: Demcr::measuring().bits(),
+        })?;
+
+        // Shows that the zeros below come from the CTI
+        self.check_debug_reg(DebugRegCheck {
+            addr: cti::DEVTYPE,
+            mask: 0xFF,
+            // See the DEVTYPE register in section 60.5.3
+            // for the explanation of this breakdown
+            expected: 0x14,
+        })?;
+
+        self.check_debug_reg(DebugRegCheck {
+            addr: cti::ITCTRL,
+            mask: 1,
+            expected: 0,
+        })?;
+        self.check_debug_reg(DebugRegCheck {
+            addr: cti::CONTROL,
+            mask: 1,
+            expected: 0,
+        })?;
+        self.check_debug_reg(DebugRegCheck {
+            addr: cti::TRIGOUTSTATUS,
+            mask: 0xFF,
+            expected: 0,
+        })?;
+        self.check_debug_reg(DebugRegCheck {
+            addr: FP_CTRL,
+            mask: 1,
+            expected: 0,
+        })?;
+        Ok(())
+    }
+
+    fn check_debug_reg(&mut self, s: DebugRegCheck) -> Result<u32, Trace> {
+        let DebugRegCheck {
+            addr,
+            mask,
+            expected,
+        } = s;
+        let data = self
+            .read_single_target_addr(addr)
+            .map_err(|_| Trace::DebugStateAccessError { addr })?;
+        if data & mask != expected {
+            return Err(Trace::UnexpectedDebugState { addr, data });
+        }
+        Ok(data)
+    }
+
+    /// Checks that `DFSR` shows `expected` and no other debug event, then
+    /// clears it, as it would otherwise stay set until power-on reset
+    ///
+    /// `DFSR.HALTED` is ignored.
+    fn check_halt_reason(&mut self, expected: Dfsr) -> Result<(), Trace> {
+        let dfsr = self
+            .dp_read_bitflags::<Dfsr>()
+            .map_err(|_| Trace::DfsrReadError)?;
+        if dfsr & (Dfsr::events() - Dfsr::HALTED) != expected {
+            return Err(Trace::Dfsr(dfsr));
+        }
+        self.dp_write_bitflags::<Dfsr>(Dfsr::events())
+            .map_err(|_| Trace::DfsrWriteError)
+    }
+
+    /// Checks that the SP shows no sign of having run since the last read of
+    /// `DHCSR`, or of a reset since `reset_into_debug_halt`
+    ///
+    /// Code on the SP may be able to clear the sticky bits in `DHCSR` by
+    /// reading it, but it cannot clear our record of the reset pin.
+    fn check_still_halted(&mut self) -> Result<(), Trace> {
+        let dhcsr = self
+            .dp_read_bitflags::<Dhcsr>()
+            .map_err(Trace::DhcsrReadError)?;
+        if !dhcsr.is_still_halted() {
+            return Err(Trace::Dhcsr(dhcsr));
+        }
+        if self
+            .gpio
+            .pint_detect(ROT_TO_SP_RESET_L_IN_PINT_SLOT, PintFlag::Falling)
+        {
+            return Err(Trace::UnexpectedReset);
+        }
+        Ok(())
+    }
+
+    /// Checks that the SP halted on one of `endoscope`'s BKPT instructions
+    fn check_halted_in_endoscope(&mut self) -> Result<(), Trace> {
+        self.check_halt_reason(Dfsr::BKPT)?;
+        let vtor = self
+            .read_single_target_addr(VTOR)
+            .map_err(|_| Trace::BootStateReadError { addr: VTOR })?;
+        let pc = self
+            .do_read_core_register(Reg::Dr)
+            .map_err(|_| Trace::CoreRegReadError(Reg::Dr))?;
+
+        // The PC is the address of the BKPT, whose high byte is 0xBE
+        // (ARMv7-M ARM C1.6.3, A7.7.17).
+        let offset = pc.wrapping_sub(endoscope::LOAD) as usize;
+        if vtor != endoscope::LOAD
+            || ENDOSCOPE_BYTES.get(offset | 1) != Some(&0xBE)
+        {
+            return Err(Trace::UnexpectedHalt { vtor, pc });
+        }
+        Ok(())
+    }
+
+    /// Forgets that SP_RESET has been asserted
+    fn clear_sp_reset_edge(&mut self) {
+        self.gpio
+            .pint_clear(ROT_TO_SP_RESET_L_IN_PINT_SLOT, PintFlag::Falling);
+    }
+
+    /// Checks that the SP's option bytes, which SP firmware can change, do not
+    /// let other code run while we think that we control the SP
+    ///
+    /// Returns `true` if we are running with swapped banks, `false` otherwise
+    ///
+    /// Section numbers refer to RM0433 Rev 8
+    fn check_option_bytes(&mut self) -> Result<bool, Trace> {
+        const BASE: u32 = 0x52002000;
+        const OPTCR: u32 = BASE + 0x018;
+        const OPTSR_CUR: u32 = BASE + 0x01C;
+        const PRAR_CUR1: u32 = BASE + 0x028;
+        const PRAR_CUR2: u32 = BASE + 0x128;
+
+        // See section 4.9.8 for full details on the option bits
+        // The mapping in effect, loaded at reset (4.9.7)
+        const SWAP_BANK: u32 = 1 << 31;
+        // Check if there is a change in option bytes in progress.
+        const OPT_BUSY: u32 = 1 << 0;
+        // If clear, the watchdog starts at reset. This can interrupt
+        // `endoscope`.
+        const IWDG1_SW: u32 = 1 << 4;
+        // Actually enabling the secure region and setup is much
+        // more complicated than just setting a bit (see AN5601 Secure
+        // HDP Overview from ST for more details) but if this bit is
+        // set it's a sign something unexpected is going on and
+        // we should not proceed with a measurement
+        // Also see RM0433 4.5.5 for more details on the secure area
+        const SECURITY: u32 = 1 << 21;
+        // The SP also ignores debug events in PCROP areas (4.5.4, 4.9.11)
+        let has_pcrop = |prar: u32| {
+            // See "Option bytes overview", 4.4.4
+            let prot_area_start = prar & 0xFFF;
+            let prot_area_end = (prar >> 16) & 0xFFF;
+            prot_area_end >= prot_area_start
+        };
+
+        let mut read_boot_state = |addr| {
+            self.read_single_target_addr(addr)
+                .map_err(|_| Trace::BootStateReadError { addr })
+        };
+
+        let optcr = read_boot_state(OPTCR)?;
+        let optsr = read_boot_state(OPTSR_CUR)?;
+        let prar1 = read_boot_state(PRAR_CUR1)?;
+        let prar2 = read_boot_state(PRAR_CUR2)?;
+
+        // We expect that:
+        // - We are _not_ programming option bits
+        // - We have software control of the watchdog
+        // - There is _no_ security bit set
+        // - No proprietary code readout protection (PCROP) areas are active
+        if optsr & OPT_BUSY != 0
+            || optsr & IWDG1_SW != IWDG1_SW
+            || optsr & SECURITY != 0
+            || has_pcrop(prar1)
+            || has_pcrop(prar2)
+        {
+            return Err(Trace::UnexpectedOptionBytes {
+                optsr,
+                prar1,
+                prar2,
+            });
+        }
+        Ok(optcr & SWAP_BANK != 0)
+    }
+
+    /// Checks that the SP, halted out of reset, is about to start the image
+    /// that `endoscope` measures
+    ///
+    /// The boot address depends on the BOOT pin and on `BOOT_ADD0` and
+    /// `BOOT_ADD1`, which SP firmware can change in the option bytes or in
+    /// SYSCFG (RM0433 2.6, 12.3).  We check the result rather than each
+    /// input: at reset the core loads VTOR with the boot address, then SP and
+    /// PC from the first two words of that vector table.
+    fn check_boot_state(&mut self) -> Result<(), Trace> {
+        // Start of the active flash bank
+        const FLASH_BASE: u32 = 0x0800_0000;
+
+        let vtor = self
+            .read_single_target_addr(VTOR)
+            .map_err(|_| Trace::BootStateReadError { addr: VTOR })?;
+        let sp = self
+            .do_read_core_register(Reg::Sp)
+            .map_err(|_| Trace::CoreRegReadError(Reg::Sp))?;
+        let pc = self
+            .do_read_core_register(Reg::Dr)
+            .map_err(|_| Trace::CoreRegReadError(Reg::Dr))?;
+        let boot_sp = self
+            .read_single_target_addr(FLASH_BASE)
+            .map_err(|_| Trace::BootStateReadError { addr: FLASH_BASE })?;
+        let boot_pc_addr = FLASH_BASE + 4;
+        let boot_pc = self
+            .read_single_target_addr(boot_pc_addr)
+            .map_err(|_| Trace::BootStateReadError { addr: boot_pc_addr })?;
+
+        // Our only valid configuration is booting from the active
+        // flash bank with the PC and stack coming from the flash
+        // bank.
+        //
+        // The core word-aligns SP, and moves bit 0 of the reset vector to
+        // EPSR.T (`TakeReset` in the ARMv7-M ARM, B1.5.5).
+        if vtor != FLASH_BASE || sp != boot_sp & !3 || pc != boot_pc & !1 {
+            return Err(Trace::UnexpectedBootState { vtor, pc, sp });
+        }
+        Ok(())
+    }
+
+    /// Enables debug halt by setting `DHCSR.C_DEBUGEN`
+    fn enable_halting_debug(&mut self) -> Result<(), Trace> {
+        let dhcsr = self
+            .dp_write_bitflags::<Dhcsr>(Dhcsr::resume())
+            .and_then(|()| self.dp_read_bitflags::<Dhcsr>());
+        if !dhcsr.is_ok_and(|d| d.contains(Dhcsr::C_DEBUGEN)) {
+            return Err(Trace::DhcsrWriteError);
+        }
+        Ok(())
+    }
+
+    /// Undoes `reset_into_debug_halt`, letting the SP run
+    fn end_debug(&mut self) -> Result<(), Trace> {
+        // Best effort: with `C_DEBUGEN` clear (checked below), an armed
+        // comparator cannot halt the core anyway.
+        if let Err(e) = self.disarm_dwt_catch() {
+            ringbuf_entry!(e);
+        }
+        self.disable_vector_catch();
+        for _ in 0..3 {
+            self.disable_halting_debug();
+            if self
+                .dp_read_bitflags::<Dhcsr>()
+                .is_ok_and(|d| !d.contains(Dhcsr::C_DEBUGEN))
+            {
+                return Ok(());
+            }
+            let _ = self.do_setup_swd();
+        }
+        Err(Trace::EndDebugFailed)
     }
 
     /// Disables debug halt by clearing `DHCSR.C_DEBUGEN`
@@ -1799,50 +2265,220 @@ impl ServerImpl {
         }
     }
 
+    /// Recovers from a failed measurement
+    ///
+    /// This enters reset, disables debug, and then releases reset to allow the
+    /// firmware to boot.
+    ///
+    /// This function is safe to call from any failed measurement state, and
+    /// does not touch the measurement log.
+    ///
+    /// Does nothing if a debugger is detected as attached.
+    fn recover_sp(&mut self) {
+        // We may have failed a prior operation because a debugger attached.
+        //
+        // Check this, on the off chance it happened just as we were measuring.
+        // It's okay to bail here: the JTAG_DETECT notification handler will
+        // invalidate the log and switch our pins away on the next go-around
+        // anyway.
+        if self.swd_dongle_detected() {
+            ringbuf_entry!(Trace::RecoverSpSkippedDongle);
+            return;
+        }
+
+        ringbuf_entry!(Trace::RecoveringSp);
+        // Reset the SP into normal operation.  We may have failed in the
+        // middle of a transfer, so start SWD afresh.
+        self.sp_reset_enter();
+        hl::sleep_for(1); // plenty of time, the internal pulse is 20µs
+        self.next_use_must_setup_swd();
+        let _ = self.do_setup_swd();
+        let released = self.end_debug();
+        self.sp_reset_leave();
+        if released.is_err() && self.end_debug().is_err() {
+            // Uh oh: SWD failed even with the SP in reset.
+            //
+            // If `C_DEBUGEN` and `VC_CORERESET` are still set, the SP will
+            // stay halted until power-on reset, or until a later recovery
+            // attempt succeeds.
+            ringbuf_entry!(Trace::RecoverSpFailed);
+        }
+    }
+
     /// Resets the SP and obtains a measurement, sending it to `attest`
     ///
-    /// Returns `Ok(())` if the SP was measured, `Err(())` if something went
-    /// wrong and existing measurements should be invalidated.
-    fn reset_and_measure_sp(&mut self) -> Result<(), ()> {
-        self.reset_into_debug_halt()?;
-        let success = match self.do_measure_sp() {
-            Ok(digest) => {
-                // SP resets the attestation log and record the new measurement.
-                if self
-                    .attest
-                    .reset_and_record(HashAlgorithm::Sha3_256, &digest)
-                    .is_ok()
-                {
-                    ringbuf_entry!(Trace::RecordedMeasurement);
-                    Ok(())
-                } else {
-                    ringbuf_entry!(Trace::RecordMeasurementFailed);
-                    Err(())
-                }
-            }
-            Err(()) => {
-                ringbuf_entry!(Trace::MeasureFailed);
-                Err(())
-            }
+    /// Returns `Ok(())` if the SP was measured and is now running the measured
+    /// image.
+    ///
+    /// On `Err`, the measurement log has been invalidated and the SP has been
+    /// reset with debug disabled, and is running its firmware unmeasured.
+    fn reset_and_measure_sp(&mut self) -> Result<(), Trace> {
+        // NOTE: if `measure_sp_and_record` succeeds, we call `end_debug`.
+        // If EITHER of those fail, do recovery. Don't refactor this into a
+        // single match, which would skip recovery if `end_debug` failed!
+        let result =
+            self.measure_sp_and_record().and_then(|()| self.end_debug());
+        if let Err(e) = result {
+            ringbuf_entry!(e);
+            // Invalidate *before* letting the SP run, in case ONLY `end_debug`
+            // failed and a new measurement was written. Otherwise, this is
+            // redundant but harmless as `do_handle_sp_reset()` already handled
+            // the invalidation.
+            self.invalidate_sp_measurement();
+            self.recover_sp();
+        }
+        result
+    }
+
+    /// Measures the SP and records the measurement in `attest`.
+    ///
+    /// On `Ok`, the SP is halted at the reset vector of the image that was
+    /// measured, with the measurement token written. The caller must still
+    /// call `end_debug` to resume.
+    ///
+    /// On `Err`, the SP may be in any state, and the caller must call
+    /// `recover_sp` to reset it into its firmware.
+    ///
+    /// This is a very long function but it turns out to be easier to review
+    /// the logic vs breaking it up into smaller functions
+    fn measure_sp_and_record(&mut self) -> Result<(), Trace> {
+        // SP firmware may have run before the first halt, using settings that
+        // it changed back before we could check them.  Reset again, so that we
+        // measure an SP that started from settings we have checked.
+        self.reset_into_debug_halt(ResetPhase::Clean)?;
+        let swapped = self.reset_into_debug_halt(ResetPhase::Measure)?;
+
+        // Time the total length this takes to run
+        let total_start = sys_get_timer().now;
+
+        // For Hubris on the STM32H7, The FWID includes 0xff padding to
+        // the end of the flash bank.
+        //
+        // write program entry address to PC (R15)
+        // write top-of-stack address to MSP (R13)
+        // write start of image/vector table address(0x20000000) to VTOR (at 0xe000ed08)
+        // write the program to RAM
+        // write DHCSR to RUN (MATIC + C_DEBUGEN)
+        // poll for S_HALT or timeout
+
+        // Search st.com for document "PM0253". Section 2.4.4 describes
+        // the STM32H753 vector table.
+        //
+        // The `endoscope` image has the vector table at offset 0. When loaded
+        // into the SP, that table will be at `endoscope::LOAD` and the SP's
+        // `VTOR` register will be set to that address prior to the SP being
+        // released from reset. Addresses in the vector table are absolute
+        // runtime values.
+        //
+        // The first u32 in the `endoscope` image is the initial stack pointer
+        // value. The second u32 is the initial program counter, a.k.a. the
+        // reset vector.
+
+        const_assert!(ENDOSCOPE_BYTES.len() > 2 * 1024);
+
+        // Set SP's Program Counter
+        let sp_reset_vector =
+            slice_to_le_u32(&ENDOSCOPE_BYTES[4..=7]).unwrap_lite();
+        self.do_write_core_register(Reg::Dr, sp_reset_vector)
+            .map_err(|_| Trace::WrotePcRegisterFail)?;
+
+        // Set SP's Stack Pointer
+        let sp_initial_sp =
+            slice_to_le_u32(&ENDOSCOPE_BYTES[0..=3]).unwrap_lite();
+        self.do_write_core_register(Reg::Sp, sp_initial_sp)
+            .map_err(|_| Trace::WroteSpRegisterFail)?;
+
+        // Set VTOR - Set vector table base address
+        self.swd_bulk_write(VTOR, endoscope::LOAD.as_bytes())
+            .map_err(|_| Trace::CannotWriteVtor)?;
+
+        // Write the endoscope program into the SP RAM
+        let start = sys_get_timer().now;
+        self.swd_bulk_write(endoscope::LOAD, ENDOSCOPE_BYTES)
+            .map_err(|_| Trace::InjectionFailed)?;
+        // log the injection time which can still be improved.
+        let now = sys_get_timer().now;
+        ringbuf_entry!(Trace::Injected {
+            start: endoscope::LOAD,
+            length: ENDOSCOPE_BYTES.len(),
+            delta_t: (now.saturating_sub(start)) as u32
+        });
+
+        self.check_still_halted()?;
+
+        // Resume execution by turning off DHCSR_C_HALT
+        self.dp_write_bitflags::<Dhcsr>(Dhcsr::resume())
+            .map_err(Trace::AckErr)?;
+
+        // It takes about 0.25 seconds (236 RoT systicks) for `endoscope` to run.
+        // Allow about twice that time for the measurement to complete.
+        // endoscope executes a BKPT instruction on completion.
+        // We observe an S_HALT state if all goes well.
+        // Otherwise, time out due to not halting as expected,
+        // or faulting before setting the proper shared state
+        // result in returning failures.
+
+        // Note: If you are doing manual testing and initiating a measurement by pushing an "SP
+        // RESET" button, you can induce a failure to measure by holding down the reset button for
+        // longer than this timeout. So, unless that is what you want, release the button before
+        // 0.5 seconds is up.
+        let seen = self.wait_for_sp_halt(WAIT_FOR_HALT_MS)?;
+        if seen.contains(Dhcsr::S_RESET_ST) {
+            return Err(Trace::ResetDuringEndoscope);
+        }
+        self.check_halted_in_endoscope()?;
+
+        let mut shared = Shared {
+            state: State::Preboot as u32,
+            digest: [0u8; 32],
         };
 
-        if success.is_ok() && self.reset_into_debug_halt().is_ok() {
-            // Deposit the measurement token into SP memory
-            if let Err(e) = self.write_single_target_addr(
-                measurement_token::SP_ADDR as u32,
-                measurement_token::VALID,
-            ) {
-                ringbuf_entry!(Trace::TokenWriteFail(e));
-            }
-            self.disable_halting_debug();
-        } else {
-            // Reset the SP into normal operation
-            self.disable_halting_debug();
-            self.sp_reset_enter();
-            hl::sleep_for(1); // plenty of time, the internal pulse is 20µs
-            self.sp_reset_leave();
+        self.read_buf_from_addr(endoscope::SHARED, shared.as_mut_bytes())
+            .map_err(|_| Trace::ReadBufFail)?;
+        self.check_still_halted()?;
+
+        if shared.state != (State::Done as u32) {
+            return Err(Trace::SharedState(shared.state));
         }
-        success
+
+        for (i, chunk) in shared.digest.as_chunks::<8>().0.iter().enumerate() {
+            ringbuf_entry!(Trace::Digest(i, *chunk));
+        }
+
+        // We have our digest! Let's record
+        let digest = shared.digest;
+
+        ringbuf_entry!(Trace::MeasuredSp {
+            delta_t: (sys_get_timer().now.saturating_sub(total_start)) as u32
+        });
+
+        // Reset the SP again to undo the effects of `endoscope`.  This is the
+        // reset that starts the SP's firmware, so only record the measurement
+        // if it leads to the image that we measured.
+        if self.reset_into_debug_halt(ResetPhase::Boot)? != swapped {
+            return Err(Trace::BankSwapped);
+        }
+
+        // Deposit the measurement token into SP memory. The SP should still
+        // be halted so it is safe to do this before we've recorded in the
+        // attest task
+        self.write_single_target_addr(
+            measurement_token::SP_ADDR as u32,
+            measurement_token::VALID,
+        )
+        .map_err(Trace::TokenWriteFail)?;
+
+        // We have successfully reset and started the SP. It is now safe to
+        // record the measurement in the attest task. We need to record
+        // the measurement in the attest task before we let the SP run
+        // again to avoid a window where the SP could see a log with
+        // no measurmement.
+        self.attest
+            .reset_and_record(HashAlgorithm::Sha3_256, &digest)
+            .map_err(|_| Trace::RecordMeasurementFailed)?;
+
+        ringbuf_entry!(Trace::RecordedMeasurement);
+        Ok(())
     }
 }
 

@@ -45,8 +45,8 @@
 //!                                ^---------------------------+
 //!```
 
-#![no_std]
-#![no_main]
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", no_main)]
 #![forbid(clippy::wildcard_imports)]
 
 use ringbuf::{ringbuf, ringbuf_entry};
@@ -73,7 +73,7 @@ enum Trace {
 
 ringbuf!(Trace, 64, Trace::None);
 
-#[unsafe(export_name = "main")]
+#[cfg_attr(target_os = "none", unsafe(export_name = "main"))]
 fn main() -> ! {
     struct MonitorState {
         received_notes: u32,

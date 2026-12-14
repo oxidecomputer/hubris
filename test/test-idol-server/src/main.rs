@@ -2,8 +2,8 @@
 // License, v. 2.0. If a copy of the MPL was not distributed with this
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
-#![no_std]
-#![no_main]
+#![cfg_attr(target_os = "none", no_std)]
+#![cfg_attr(target_os = "none", no_main)]
 #![forbid(clippy::wildcard_imports)]
 
 use idol_runtime::{NotificationHandler, RequestError};
@@ -93,7 +93,7 @@ impl NotificationHandler for ServerImpl {
     }
 }
 
-#[unsafe(export_name = "main")]
+#[cfg_attr(target_os = "none", unsafe(export_name = "main"))]
 fn main() -> ! {
     // Handle messages.
     let mut incoming = [0u8; idl::INCOMING_SIZE];
