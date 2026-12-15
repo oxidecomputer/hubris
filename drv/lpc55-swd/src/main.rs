@@ -1895,6 +1895,17 @@ impl ServerImpl {
         do_write(cti::ITTRIGOUT, 0)?;
         do_write(cti::ITCTRL, 0)?;
         do_write(cti::CONTROL, 0)?;
+
+        // SP code can set CONTROL again in the lag of the DWT watchpoints
+        // below. A trigger map left from before the reset would then turn
+        // the watchpoint halt into a restart, so the image would keep
+        // running while we expect it to be halted.
+        //
+        // Clear all INEN and OUTEN registers.
+        for addr in cti::INEN.into_iter().chain(cti::OUTEN) {
+            do_write(addr, 0)?;
+        }
+
         do_write(cti::APPCLEAR, 0xF)?;
         do_write(cti::INTACK, 0xFF)?;
         // KEY set, ENABLE clear
@@ -1914,6 +1925,19 @@ impl ServerImpl {
         do_write(Dfsr::ADDRESS, Dfsr::events().bits())?;
 
         self.check_debug_state()?;
+
+        // Read the map back while the SP is still in reset, so that nothing
+        // can change it between our write and this check. The M7 CTI has
+        // four channels, one bit each in INENn/OUTENn, so bits 3:0 must be
+        // clear.
+        for addr in cti::INEN.into_iter().chain(cti::OUTEN) {
+            self.check_debug_reg(DebugRegCheck {
+                addr,
+                mask: 0xF,
+                expected: 0,
+            })?;
+        }
+
         self.check_dwt_comparators()?;
         // Any dwt catch here is stale and can be ignored.
         let _ = self.check_dwt_catch()?;
