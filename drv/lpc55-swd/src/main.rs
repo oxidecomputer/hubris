@@ -1902,7 +1902,10 @@ impl ServerImpl {
         // running while we expect it to be halted.
         //
         // Clear all INEN and OUTEN registers.
-        for addr in cti::INEN.into_iter().chain(cti::OUTEN) {
+        for addr in cti::INEN {
+            do_write(addr, 0)?;
+        }
+        for addr in cti::OUTEN {
             do_write(addr, 0)?;
         }
 
@@ -1930,7 +1933,14 @@ impl ServerImpl {
         // can change it between our write and this check. The M7 CTI has
         // four channels, one bit each in INENn/OUTENn, so bits 3:0 must be
         // clear.
-        for addr in cti::INEN.into_iter().chain(cti::OUTEN) {
+        for addr in cti::INEN {
+            self.check_debug_reg(DebugRegCheck {
+                addr,
+                mask: 0xF,
+                expected: 0,
+            })?;
+        }
+        for addr in cti::OUTEN {
             self.check_debug_reg(DebugRegCheck {
                 addr,
                 mask: 0xF,
