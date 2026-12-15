@@ -40,7 +40,37 @@ pub const HUBRIS_FAULT_NOTIFICATION: u32 = 1;
 /// privileged mode.
 ///
 /// This function may not be called reentrantly or from multiple cores.
+#[cfg(not(feature = "ptime"))]
 pub unsafe fn start_kernel(tick_divisor: u32) -> ! {
+    // Safety: See above.
+    unsafe { start_kernel_inner(tick_divisor) }
+}
+
+/// Like `start_kernel`, for kernels built with the `ptime` feature: `ptimer`
+/// is the precision timer used to account the CPU time spent in each task.
+/// See [`crate::ptime`].
+///
+/// # Safety
+///
+/// This function has architecture-specific requirements for safe use -- on ARM,
+/// for instance, it must be called from the main (interrupt) stack in
+/// privileged mode.
+///
+/// This function may not be called reentrantly or from multiple cores.
+#[cfg(feature = "ptime")]
+pub unsafe fn start_kernel_with_ptime(
+    tick_divisor: u32,
+    ptimer: &'static crate::ptime::PTimeVTable,
+) -> ! {
+    // Safety: See above.
+    unsafe {
+        crate::ptime::set_timer(ptimer);
+        start_kernel_inner(tick_divisor)
+    }
+}
+
+/// The body of `start_kernel`, with the same SAFETY contract.
+unsafe fn start_kernel_inner(tick_divisor: u32) -> ! {
     // Set our clock frequency so debuggers can find it as needed
     //
     // Safety: TODO it is not clear that this operation needs to be unsafe.
@@ -94,6 +124,10 @@ pub unsafe fn start_kernel(tick_divisor: u32) -> ! {
 
     crate::arch::ArchImpl::apply_memory_protection(first_task);
     TASK_TABLE_IN_USE.store(false, Ordering::Release);
+    // Charge everything since the timer started (kernel startup, and any board
+    // setup after starting the timer) to the kernel, rather than to the first
+    // task.
+    crate::ptime::account_kernel();
     crate::arch::ArchImpl::start_first_task(tick_divisor, first_task)
 }
 

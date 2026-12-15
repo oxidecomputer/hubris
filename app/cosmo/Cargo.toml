@@ -16,7 +16,7 @@ stm32h7 = { workspace = true, features = ["rt", "stm32h753"] }
 ringbuf = { path = "../../lib/ringbuf", optional = true }
 
 drv-stm32h7-startup = { path = "../../drv/stm32h7-startup", features = ["h753"] }
-kern = { path = "../../sys/kern" }
+kern = { path = "../../sys/kern", features = ["ptime"] }
 
 [build-dependencies]
 build-util = {path = "../../build/util"}
