@@ -274,4 +274,33 @@ pub mod cti {
     pub const ITTRIGOUT: u32 = BASE + 0xEE8;
     pub const ITCTRL: u32 = BASE + 0xF00;
     pub const DEVTYPE: u32 = BASE + 0xFCC;
+
+    /// Number of trigger inputs and outputs
+    pub const TRIGGERS: usize = 8;
+
+    /// `INEN[n]` connects trigger input n to any of the 4 CTI channels, one bit
+    /// per channel.
+    pub const INEN: [u32; TRIGGERS] = [
+        BASE + 0x020,
+        BASE + 0x024,
+        BASE + 0x028,
+        BASE + 0x02C,
+        BASE + 0x030,
+        BASE + 0x034,
+        BASE + 0x038,
+        BASE + 0x03C,
+    ];
+
+    /// `OUTEN[n]` connects any of the 4 CTI channels to trigger output n, one
+    /// bit per channel.
+    pub const OUTEN: [u32; TRIGGERS] = [
+        BASE + 0x0A0,
+        BASE + 0x0A4,
+        BASE + 0x0A8,
+        BASE + 0x0AC,
+        BASE + 0x0B0,
+        BASE + 0x0B4,
+        BASE + 0x0B8,
+        BASE + 0x0BC,
+    ];
 }
