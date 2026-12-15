@@ -1928,26 +1928,6 @@ impl ServerImpl {
         do_write(Dfsr::ADDRESS, Dfsr::events().bits())?;
 
         self.check_debug_state()?;
-
-        // Read the map back while the SP is still in reset, so that nothing
-        // can change it between our write and this check. The M7 CTI has
-        // four channels, one bit each in INENn/OUTENn, so bits 3:0 must be
-        // clear.
-        for addr in cti::INEN {
-            self.check_debug_reg(DebugRegCheck {
-                addr,
-                mask: 0xF,
-                expected: 0,
-            })?;
-        }
-        for addr in cti::OUTEN {
-            self.check_debug_reg(DebugRegCheck {
-                addr,
-                mask: 0xF,
-                expected: 0,
-            })?;
-        }
-
         self.check_dwt_comparators()?;
         // Any dwt catch here is stale and can be ignored.
         let _ = self.check_dwt_catch()?;
@@ -2057,6 +2037,22 @@ impl ServerImpl {
             mask: 0xFF,
             expected: 0,
         })?;
+        // The M7 CTI has four channels, one bit each in INENn/OUTENn, so
+        // bits 3:0 must be clear.
+        for addr in cti::INEN {
+            self.check_debug_reg(DebugRegCheck {
+                addr,
+                mask: 0xF,
+                expected: 0,
+            })?;
+        }
+        for addr in cti::OUTEN {
+            self.check_debug_reg(DebugRegCheck {
+                addr,
+                mask: 0xF,
+                expected: 0,
+            })?;
+        }
         self.check_debug_reg(DebugRegCheck {
             addr: FP_CTRL,
             mask: 1,
