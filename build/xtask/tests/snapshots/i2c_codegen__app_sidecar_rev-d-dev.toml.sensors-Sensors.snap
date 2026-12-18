@@ -8,7 +8,7 @@ pub mod sensors {
     use super::super::SensorId;
 
     #[allow(dead_code)]
-    pub const NUM_SENSORS: usize = 74;
+    pub const NUM_SENSORS: usize = 73;
 
     #[allow(non_camel_case_types, dead_code)]
     pub struct Sensors_adm127x {
@@ -154,60 +154,57 @@ pub mod sensors {
     #[allow(non_camel_case_types, dead_code)]
     pub struct Sensors_bmr491 {
         pub temperature: SensorId,
-        pub power: SensorId,
         pub current: SensorId,
         pub voltage: SensorId,
     }
     #[allow(dead_code)]
     pub const BMR491_IBC_SENSORS: Sensors_bmr491 = Sensors_bmr491 {
         temperature: SensorId::new(32),
-        power: SensorId::new(33),
-        current: SensorId::new(34),
-        voltage: SensorId::new(35),
+        current: SensorId::new(33),
+        voltage: SensorId::new(34),
     };
     #[allow(dead_code)]
     pub const BMR491_U12_SENSORS: Sensors_bmr491 = Sensors_bmr491 {
         temperature: SensorId::new(32),
-        power: SensorId::new(33),
-        current: SensorId::new(34),
-        voltage: SensorId::new(35),
+        current: SensorId::new(33),
+        voltage: SensorId::new(34),
     };
     #[allow(dead_code)]
     pub const ADM127X_U8_SENSORS: Sensors_adm127x = Sensors_adm127x {
-        temperature: SensorId::new(36),
-        current: SensorId::new(37),
-        voltage: SensorId::new(38),
+        temperature: SensorId::new(35),
+        current: SensorId::new(36),
+        voltage: SensorId::new(37),
     };
     #[allow(dead_code)]
     pub const ADM127X_U10_SENSORS: Sensors_adm127x = Sensors_adm127x {
-        temperature: SensorId::new(39),
-        current: SensorId::new(40),
-        voltage: SensorId::new(41),
+        temperature: SensorId::new(38),
+        current: SensorId::new(39),
+        voltage: SensorId::new(40),
     };
     #[allow(dead_code)]
     pub const TMP117_NORTHWEST_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(42),
+        temperature: SensorId::new(41),
     };
     #[allow(dead_code)]
     pub const TMP117_J67_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(42),
+        temperature: SensorId::new(41),
     };
     #[allow(dead_code)]
     pub const MAX31790_WEST_SENSORS: Sensors_max31790 = Sensors_max31790 {
         speed: [
+            SensorId::new(42),
             SensorId::new(43),
             SensorId::new(44),
             SensorId::new(45),
-            SensorId::new(46),
         ],
     };
     #[allow(dead_code)]
     pub const MAX31790_U78_SENSORS: Sensors_max31790 = Sensors_max31790 {
         speed: [
+            SensorId::new(42),
             SensorId::new(43),
             SensorId::new(44),
             SensorId::new(45),
-            SensorId::new(46),
         ],
     };
     #[allow(dead_code)]
@@ -221,9 +218,9 @@ pub mod sensors {
     }
     #[allow(dead_code)]
     pub const ISL68224_U33_SENSORS: Sensors_isl68224 = Sensors_isl68224 {
-        temperature: [SensorId::new(47), SensorId::new(48)],
-        current: [SensorId::new(49), SensorId::new(50)],
-        voltage: [SensorId::new(51), SensorId::new(52)],
+        temperature: [SensorId::new(46), SensorId::new(47)],
+        current: [SensorId::new(48), SensorId::new(49)],
+        voltage: [SensorId::new(50), SensorId::new(51)],
     };
 
     #[allow(non_camel_case_types, dead_code)]
@@ -233,8 +230,8 @@ pub mod sensors {
     }
     #[allow(dead_code)]
     pub const LTC4282_U647_SENSORS: Sensors_ltc4282 = Sensors_ltc4282 {
-        current: SensorId::new(53),
-        voltage: SensorId::new(54),
+        current: SensorId::new(52),
+        voltage: SensorId::new(53),
     };
 
     #[allow(dead_code, non_camel_case_types)]
@@ -243,47 +240,47 @@ pub mod sensors {
     pub const IDT8A34001_U38_SENSORS: Sensors_idt8a34001 = ();
     #[allow(dead_code)]
     pub const TMP117_SOUTH_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(55),
+        temperature: SensorId::new(54),
     };
     #[allow(dead_code)]
     pub const TMP117_J71_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(55),
+        temperature: SensorId::new(54),
     };
     #[allow(dead_code)]
     pub const TMP117_SOUTHEAST_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(56),
+        temperature: SensorId::new(55),
     };
     #[allow(dead_code)]
     pub const TMP117_J73_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(56),
+        temperature: SensorId::new(55),
     };
     #[allow(dead_code)]
     pub const TMP117_SOUTHWEST_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(57),
+        temperature: SensorId::new(56),
     };
     #[allow(dead_code)]
     pub const TMP117_J72_SENSORS: Sensors_tmp117 = Sensors_tmp117 {
-        temperature: SensorId::new(57),
+        temperature: SensorId::new(56),
     };
     #[allow(dead_code)]
     pub const TPS546B24A_U21_SENSORS: Sensors_tps546b24a = Sensors_tps546b24a {
-        temperature: SensorId::new(58),
-        current: SensorId::new(59),
-        voltage: SensorId::new(60),
+        temperature: SensorId::new(57),
+        current: SensorId::new(58),
+        voltage: SensorId::new(59),
     };
     #[allow(dead_code)]
     pub const TPS546B24A_U20_SENSORS: Sensors_tps546b24a = Sensors_tps546b24a {
-        temperature: SensorId::new(61),
-        current: SensorId::new(62),
-        voltage: SensorId::new(63),
+        temperature: SensorId::new(60),
+        current: SensorId::new(61),
+        voltage: SensorId::new(62),
     };
     #[allow(dead_code)]
     pub const TMP451_VSC7448_SENSORS: Sensors_tmp451 = Sensors_tmp451 {
-        temperature: SensorId::new(64),
+        temperature: SensorId::new(63),
     };
     #[allow(dead_code)]
     pub const TMP451_U65_SENSORS: Sensors_tmp451 = Sensors_tmp451 {
-        temperature: SensorId::new(64),
+        temperature: SensorId::new(63),
     };
 
     #[allow(dead_code, non_camel_case_types)]
@@ -321,23 +318,23 @@ pub mod sensors {
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U7_SENSORS: Sensors_tps546b24a =
         Sensors_tps546b24a {
-            temperature: SensorId::new(65),
-            current: SensorId::new(66),
-            voltage: SensorId::new(67),
+            temperature: SensorId::new(64),
+            current: SensorId::new(65),
+            voltage: SensorId::new(66),
         };
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U15_SENSORS: Sensors_tps546b24a =
         Sensors_tps546b24a {
-            temperature: SensorId::new(68),
-            current: SensorId::new(69),
-            voltage: SensorId::new(70),
+            temperature: SensorId::new(67),
+            current: SensorId::new(68),
+            voltage: SensorId::new(69),
         };
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U18_SENSORS: Sensors_tps546b24a =
         Sensors_tps546b24a {
-            temperature: SensorId::new(71),
-            current: SensorId::new(72),
-            voltage: SensorId::new(73),
+            temperature: SensorId::new(70),
+            current: SensorId::new(71),
+            voltage: SensorId::new(72),
         };
 
     #[allow(dead_code)]
@@ -348,8 +345,8 @@ pub mod sensors {
         SensorId::new(0),
         SensorId::new(11),
         SensorId::new(18),
-        SensorId::new(36),
-        SensorId::new(39),
+        SensorId::new(35),
+        SensorId::new(38),
     ];
 
     #[allow(dead_code)]
@@ -360,8 +357,8 @@ pub mod sensors {
         SensorId::new(1),
         SensorId::new(12),
         SensorId::new(19),
-        SensorId::new(37),
-        SensorId::new(40),
+        SensorId::new(36),
+        SensorId::new(39),
     ];
 
     #[allow(dead_code)]
@@ -372,8 +369,8 @@ pub mod sensors {
         SensorId::new(2),
         SensorId::new(13),
         SensorId::new(20),
-        SensorId::new(38),
-        SensorId::new(41),
+        SensorId::new(37),
+        SensorId::new(40),
     ];
 
     #[allow(dead_code)]
@@ -383,55 +380,49 @@ pub mod sensors {
     pub const BMR491_TEMPERATURE_SENSOR: SensorId = SensorId::new(32);
 
     #[allow(dead_code)]
-    pub const NUM_BMR491_POWER_SENSORS: usize = 1;
-
-    #[allow(dead_code)]
-    pub const BMR491_POWER_SENSOR: SensorId = SensorId::new(33);
-
-    #[allow(dead_code)]
     pub const NUM_BMR491_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_CURRENT_SENSOR: SensorId = SensorId::new(34);
+    pub const BMR491_CURRENT_SENSOR: SensorId = SensorId::new(33);
 
     #[allow(dead_code)]
     pub const NUM_BMR491_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_VOLTAGE_SENSOR: SensorId = SensorId::new(35);
+    pub const BMR491_VOLTAGE_SENSOR: SensorId = SensorId::new(34);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_TEMPERATURE_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_TEMPERATURE_SENSORS: [SensorId; 2] =
-        [SensorId::new(47), SensorId::new(48)];
+        [SensorId::new(46), SensorId::new(47)];
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_CURRENT_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_CURRENT_SENSORS: [SensorId; 2] =
-        [SensorId::new(49), SensorId::new(50)];
+        [SensorId::new(48), SensorId::new(49)];
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_VOLTAGE_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_VOLTAGE_SENSORS: [SensorId; 2] =
-        [SensorId::new(51), SensorId::new(52)];
+        [SensorId::new(50), SensorId::new(51)];
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const LTC4282_CURRENT_SENSOR: SensorId = SensorId::new(53);
+    pub const LTC4282_CURRENT_SENSOR: SensorId = SensorId::new(52);
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const LTC4282_VOLTAGE_SENSOR: SensorId = SensorId::new(54);
+    pub const LTC4282_VOLTAGE_SENSOR: SensorId = SensorId::new(53);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_SPEED_SENSORS: usize = 8;
@@ -442,10 +433,10 @@ pub mod sensors {
         SensorId::new(4),
         SensorId::new(5),
         SensorId::new(6),
+        SensorId::new(42),
         SensorId::new(43),
         SensorId::new(44),
         SensorId::new(45),
-        SensorId::new(46),
     ];
 
     #[allow(dead_code)]
@@ -477,10 +468,10 @@ pub mod sensors {
         SensorId::new(7),
         SensorId::new(17),
         SensorId::new(24),
-        SensorId::new(42),
+        SensorId::new(41),
+        SensorId::new(54),
         SensorId::new(55),
         SensorId::new(56),
-        SensorId::new(57),
     ];
 
     #[allow(dead_code)]
@@ -488,7 +479,7 @@ pub mod sensors {
 
     #[allow(dead_code)]
     pub const TMP451_TEMPERATURE_SENSORS: [SensorId; 2] =
-        [SensorId::new(25), SensorId::new(64)];
+        [SensorId::new(25), SensorId::new(63)];
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_TEMPERATURE_SENSORS: usize = 7;
@@ -497,11 +488,11 @@ pub mod sensors {
     pub const TPS546B24A_TEMPERATURE_SENSORS: [SensorId; 7] = [
         SensorId::new(14),
         SensorId::new(21),
-        SensorId::new(58),
-        SensorId::new(61),
-        SensorId::new(65),
-        SensorId::new(68),
-        SensorId::new(71),
+        SensorId::new(57),
+        SensorId::new(60),
+        SensorId::new(64),
+        SensorId::new(67),
+        SensorId::new(70),
     ];
 
     #[allow(dead_code)]
@@ -511,11 +502,11 @@ pub mod sensors {
     pub const TPS546B24A_CURRENT_SENSORS: [SensorId; 7] = [
         SensorId::new(15),
         SensorId::new(22),
-        SensorId::new(59),
-        SensorId::new(62),
-        SensorId::new(66),
-        SensorId::new(69),
-        SensorId::new(72),
+        SensorId::new(58),
+        SensorId::new(61),
+        SensorId::new(65),
+        SensorId::new(68),
+        SensorId::new(71),
     ];
 
     #[allow(dead_code)]
@@ -525,11 +516,11 @@ pub mod sensors {
     pub const TPS546B24A_VOLTAGE_SENSORS: [SensorId; 7] = [
         SensorId::new(16),
         SensorId::new(23),
-        SensorId::new(60),
-        SensorId::new(63),
-        SensorId::new(67),
-        SensorId::new(70),
-        SensorId::new(73),
+        SensorId::new(59),
+        SensorId::new(62),
+        SensorId::new(66),
+        SensorId::new(69),
+        SensorId::new(72),
     ];
 
     #[allow(dead_code)]
@@ -572,37 +563,37 @@ pub mod sensors {
     pub const NUM_ADM127X_V54_FAN2_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN2_TEMPERATURE_SENSOR: SensorId = SensorId::new(36);
+    pub const ADM127X_V54_FAN2_TEMPERATURE_SENSOR: SensorId = SensorId::new(35);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_FAN2_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN2_CURRENT_SENSOR: SensorId = SensorId::new(37);
+    pub const ADM127X_V54_FAN2_CURRENT_SENSOR: SensorId = SensorId::new(36);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_FAN2_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN2_VOLTAGE_SENSOR: SensorId = SensorId::new(38);
+    pub const ADM127X_V54_FAN2_VOLTAGE_SENSOR: SensorId = SensorId::new(37);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_FAN3_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN3_TEMPERATURE_SENSOR: SensorId = SensorId::new(39);
+    pub const ADM127X_V54_FAN3_TEMPERATURE_SENSOR: SensorId = SensorId::new(38);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_FAN3_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN3_CURRENT_SENSOR: SensorId = SensorId::new(40);
+    pub const ADM127X_V54_FAN3_CURRENT_SENSOR: SensorId = SensorId::new(39);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_FAN3_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_V54_FAN3_VOLTAGE_SENSOR: SensorId = SensorId::new(41);
+    pub const ADM127X_V54_FAN3_VOLTAGE_SENSOR: SensorId = SensorId::new(40);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_V54_HSC_TEMPERATURE_SENSORS: usize = 1;
@@ -629,78 +620,72 @@ pub mod sensors {
     pub const BMR491_V12P0_SYS_TEMPERATURE_SENSOR: SensorId = SensorId::new(32);
 
     #[allow(dead_code)]
-    pub const NUM_BMR491_V12P0_SYS_POWER_SENSORS: usize = 1;
-
-    #[allow(dead_code)]
-    pub const BMR491_V12P0_SYS_POWER_SENSOR: SensorId = SensorId::new(33);
-
-    #[allow(dead_code)]
     pub const NUM_BMR491_V12P0_SYS_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_V12P0_SYS_CURRENT_SENSOR: SensorId = SensorId::new(34);
+    pub const BMR491_V12P0_SYS_CURRENT_SENSOR: SensorId = SensorId::new(33);
 
     #[allow(dead_code)]
     pub const NUM_BMR491_V12P0_SYS_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_V12P0_SYS_VOLTAGE_SENSOR: SensorId = SensorId::new(35);
+    pub const BMR491_V12P0_SYS_VOLTAGE_SENSOR: SensorId = SensorId::new(34);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDD_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDD_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(47);
+        SensorId::new(46);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDD_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDD_CURRENT_SENSOR: SensorId =
-        SensorId::new(49);
+        SensorId::new(48);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDD_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDD_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(51);
+        SensorId::new(50);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDDA_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDDA_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(48);
+        SensorId::new(47);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDDA_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDDA_CURRENT_SENSOR: SensorId =
-        SensorId::new(50);
+        SensorId::new(49);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_V1P8_TF2_VDDA_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const ISL68224_V1P8_TF2_VDDA_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(52);
+        SensorId::new(51);
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_V12P0_FRONT_IO_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const LTC4282_V12P0_FRONT_IO_CURRENT_SENSOR: SensorId =
-        SensorId::new(53);
+        SensorId::new(52);
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_V12P0_FRONT_IO_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const LTC4282_V12P0_FRONT_IO_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(54);
+        SensorId::new(53);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_ENE_FAN0_SPEED_SENSORS: usize = 1;
@@ -724,7 +709,7 @@ pub mod sensors {
     pub const NUM_MAX31790_NW_FAN2_SPEED_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const MAX31790_NW_FAN2_SPEED_SENSOR: SensorId = SensorId::new(44);
+    pub const MAX31790_NW_FAN2_SPEED_SENSOR: SensorId = SensorId::new(43);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_SE_FAN1_SPEED_SENSORS: usize = 1;
@@ -736,19 +721,19 @@ pub mod sensors {
     pub const NUM_MAX31790_SW_FAN2_SPEED_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const MAX31790_SW_FAN2_SPEED_SENSOR: SensorId = SensorId::new(43);
+    pub const MAX31790_SW_FAN2_SPEED_SENSOR: SensorId = SensorId::new(42);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_WNW_FAN3_SPEED_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const MAX31790_WNW_FAN3_SPEED_SENSOR: SensorId = SensorId::new(46);
+    pub const MAX31790_WNW_FAN3_SPEED_SENSOR: SensorId = SensorId::new(45);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_WSW_FAN3_SPEED_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const MAX31790_WSW_FAN3_SPEED_SENSOR: SensorId = SensorId::new(45);
+    pub const MAX31790_WSW_FAN3_SPEED_SENSOR: SensorId = SensorId::new(44);
 
     #[allow(dead_code)]
     pub const NUM_RAA229618_V0P8_TF2_VDD_CORE_TEMPERATURE_SENSORS: usize = 1;
@@ -835,25 +820,25 @@ pub mod sensors {
     pub const NUM_TMP117_NORTHWEST_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_NORTHWEST_TEMPERATURE_SENSOR: SensorId = SensorId::new(42);
+    pub const TMP117_NORTHWEST_TEMPERATURE_SENSOR: SensorId = SensorId::new(41);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_SOUTH_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_SOUTH_TEMPERATURE_SENSOR: SensorId = SensorId::new(55);
+    pub const TMP117_SOUTH_TEMPERATURE_SENSOR: SensorId = SensorId::new(54);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_SOUTHEAST_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_SOUTHEAST_TEMPERATURE_SENSOR: SensorId = SensorId::new(56);
+    pub const TMP117_SOUTHEAST_TEMPERATURE_SENSOR: SensorId = SensorId::new(55);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_SOUTHWEST_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_SOUTHWEST_TEMPERATURE_SENSOR: SensorId = SensorId::new(57);
+    pub const TMP117_SOUTHWEST_TEMPERATURE_SENSOR: SensorId = SensorId::new(56);
 
     #[allow(dead_code)]
     pub const NUM_TMP451_TF2_TEMPERATURE_SENSORS: usize = 1;
@@ -865,87 +850,87 @@ pub mod sensors {
     pub const NUM_TMP451_VSC7448_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP451_VSC7448_TEMPERATURE_SENSOR: SensorId = SensorId::new(64);
+    pub const TMP451_VSC7448_TEMPERATURE_SENSOR: SensorId = SensorId::new(63);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P0_MGMT_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V1P0_MGMT_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(58);
+        SensorId::new(57);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P0_MGMT_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_V1P0_MGMT_CURRENT_SENSOR: SensorId = SensorId::new(59);
+    pub const TPS546B24A_V1P0_MGMT_CURRENT_SENSOR: SensorId = SensorId::new(58);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P0_MGMT_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_V1P0_MGMT_VOLTAGE_SENSOR: SensorId = SensorId::new(60);
+    pub const TPS546B24A_V1P0_MGMT_VOLTAGE_SENSOR: SensorId = SensorId::new(59);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P8_SYS_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V1P8_SYS_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(61);
+        SensorId::new(60);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P8_SYS_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_V1P8_SYS_CURRENT_SENSOR: SensorId = SensorId::new(62);
+    pub const TPS546B24A_V1P8_SYS_CURRENT_SENSOR: SensorId = SensorId::new(61);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V1P8_SYS_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_V1P8_SYS_VOLTAGE_SENSOR: SensorId = SensorId::new(63);
+    pub const TPS546B24A_V1P8_SYS_VOLTAGE_SENSOR: SensorId = SensorId::new(62);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP0_A0_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP0_A0_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(68);
+        SensorId::new(67);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP0_A0_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP0_A0_CURRENT_SENSOR: SensorId =
-        SensorId::new(69);
+        SensorId::new(68);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP0_A0_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP0_A0_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(70);
+        SensorId::new(69);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP1_A0_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP1_A0_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(71);
+        SensorId::new(70);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP1_A0_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP1_A0_CURRENT_SENSOR: SensorId =
-        SensorId::new(72);
+        SensorId::new(71);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_QSFP1_A0_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_QSFP1_A0_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(73);
+        SensorId::new(72);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_SYS_TEMPERATURE_SENSORS: usize = 1;
@@ -971,21 +956,21 @@ pub mod sensors {
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_SYS_A2_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(65);
+        SensorId::new(64);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_SYS_A2_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_SYS_A2_CURRENT_SENSOR: SensorId =
-        SensorId::new(66);
+        SensorId::new(65);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V3P3_SYS_A2_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_V3P3_SYS_A2_VOLTAGE_SENSOR: SensorId =
-        SensorId::new(67);
+        SensorId::new(66);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_V5P0_SYS_TEMPERATURE_SENSORS: usize = 1;
@@ -1010,19 +995,19 @@ pub mod sensors {
     pub const NUM_ADM127X_U10_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U10_TEMPERATURE_SENSOR: SensorId = SensorId::new(39);
+    pub const ADM127X_U10_TEMPERATURE_SENSOR: SensorId = SensorId::new(38);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_U10_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U10_CURRENT_SENSOR: SensorId = SensorId::new(40);
+    pub const ADM127X_U10_CURRENT_SENSOR: SensorId = SensorId::new(39);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_U10_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U10_VOLTAGE_SENSOR: SensorId = SensorId::new(41);
+    pub const ADM127X_U10_VOLTAGE_SENSOR: SensorId = SensorId::new(40);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_U2_TEMPERATURE_SENSORS: usize = 1;
@@ -1082,19 +1067,19 @@ pub mod sensors {
     pub const NUM_ADM127X_U8_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U8_TEMPERATURE_SENSOR: SensorId = SensorId::new(36);
+    pub const ADM127X_U8_TEMPERATURE_SENSOR: SensorId = SensorId::new(35);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_U8_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U8_CURRENT_SENSOR: SensorId = SensorId::new(37);
+    pub const ADM127X_U8_CURRENT_SENSOR: SensorId = SensorId::new(36);
 
     #[allow(dead_code)]
     pub const NUM_ADM127X_U8_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const ADM127X_U8_VOLTAGE_SENSOR: SensorId = SensorId::new(38);
+    pub const ADM127X_U8_VOLTAGE_SENSOR: SensorId = SensorId::new(37);
 
     #[allow(dead_code)]
     pub const NUM_BMR491_U12_TEMPERATURE_SENSORS: usize = 1;
@@ -1103,55 +1088,49 @@ pub mod sensors {
     pub const BMR491_U12_TEMPERATURE_SENSOR: SensorId = SensorId::new(32);
 
     #[allow(dead_code)]
-    pub const NUM_BMR491_U12_POWER_SENSORS: usize = 1;
-
-    #[allow(dead_code)]
-    pub const BMR491_U12_POWER_SENSOR: SensorId = SensorId::new(33);
-
-    #[allow(dead_code)]
     pub const NUM_BMR491_U12_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_U12_CURRENT_SENSOR: SensorId = SensorId::new(34);
+    pub const BMR491_U12_CURRENT_SENSOR: SensorId = SensorId::new(33);
 
     #[allow(dead_code)]
     pub const NUM_BMR491_U12_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const BMR491_U12_VOLTAGE_SENSOR: SensorId = SensorId::new(35);
+    pub const BMR491_U12_VOLTAGE_SENSOR: SensorId = SensorId::new(34);
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_U33_TEMPERATURE_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_U33_TEMPERATURE_SENSORS: [SensorId; 2] =
-        [SensorId::new(47), SensorId::new(48)];
+        [SensorId::new(46), SensorId::new(47)];
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_U33_CURRENT_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_U33_CURRENT_SENSORS: [SensorId; 2] =
-        [SensorId::new(49), SensorId::new(50)];
+        [SensorId::new(48), SensorId::new(49)];
 
     #[allow(dead_code)]
     pub const NUM_ISL68224_U33_VOLTAGE_SENSORS: usize = 2;
 
     #[allow(dead_code)]
     pub const ISL68224_U33_VOLTAGE_SENSORS: [SensorId; 2] =
-        [SensorId::new(51), SensorId::new(52)];
+        [SensorId::new(50), SensorId::new(51)];
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_U647_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const LTC4282_U647_CURRENT_SENSOR: SensorId = SensorId::new(53);
+    pub const LTC4282_U647_CURRENT_SENSOR: SensorId = SensorId::new(52);
 
     #[allow(dead_code)]
     pub const NUM_LTC4282_U647_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const LTC4282_U647_VOLTAGE_SENSOR: SensorId = SensorId::new(54);
+    pub const LTC4282_U647_VOLTAGE_SENSOR: SensorId = SensorId::new(53);
 
     #[allow(dead_code)]
     pub const NUM_MAX31790_U66_SPEED_SENSORS: usize = 4;
@@ -1169,10 +1148,10 @@ pub mod sensors {
 
     #[allow(dead_code)]
     pub const MAX31790_U78_SPEED_SENSORS: [SensorId; 4] = [
+        SensorId::new(42),
         SensorId::new(43),
         SensorId::new(44),
         SensorId::new(45),
-        SensorId::new(46),
     ];
 
     #[allow(dead_code)]
@@ -1218,7 +1197,7 @@ pub mod sensors {
     pub const NUM_TMP117_J67_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_J67_TEMPERATURE_SENSOR: SensorId = SensorId::new(42);
+    pub const TMP117_J67_TEMPERATURE_SENSOR: SensorId = SensorId::new(41);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_J68_TEMPERATURE_SENSORS: usize = 1;
@@ -1242,19 +1221,19 @@ pub mod sensors {
     pub const NUM_TMP117_J71_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_J71_TEMPERATURE_SENSOR: SensorId = SensorId::new(55);
+    pub const TMP117_J71_TEMPERATURE_SENSOR: SensorId = SensorId::new(54);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_J72_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_J72_TEMPERATURE_SENSOR: SensorId = SensorId::new(57);
+    pub const TMP117_J72_TEMPERATURE_SENSOR: SensorId = SensorId::new(56);
 
     #[allow(dead_code)]
     pub const NUM_TMP117_J73_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP117_J73_TEMPERATURE_SENSOR: SensorId = SensorId::new(56);
+    pub const TMP117_J73_TEMPERATURE_SENSOR: SensorId = SensorId::new(55);
 
     #[allow(dead_code)]
     pub const NUM_TMP451_U64_TEMPERATURE_SENSORS: usize = 1;
@@ -1266,7 +1245,7 @@ pub mod sensors {
     pub const NUM_TMP451_U65_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TMP451_U65_TEMPERATURE_SENSOR: SensorId = SensorId::new(64);
+    pub const TMP451_U65_TEMPERATURE_SENSOR: SensorId = SensorId::new(63);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U18_TEMPERATURE_SENSORS: usize = 1;
@@ -1308,92 +1287,92 @@ pub mod sensors {
     pub const NUM_TPS546B24A_U20_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U20_TEMPERATURE_SENSOR: SensorId = SensorId::new(61);
+    pub const TPS546B24A_U20_TEMPERATURE_SENSOR: SensorId = SensorId::new(60);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U20_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U20_CURRENT_SENSOR: SensorId = SensorId::new(62);
+    pub const TPS546B24A_U20_CURRENT_SENSOR: SensorId = SensorId::new(61);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U20_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U20_VOLTAGE_SENSOR: SensorId = SensorId::new(63);
+    pub const TPS546B24A_U20_VOLTAGE_SENSOR: SensorId = SensorId::new(62);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U21_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U21_TEMPERATURE_SENSOR: SensorId = SensorId::new(58);
+    pub const TPS546B24A_U21_TEMPERATURE_SENSOR: SensorId = SensorId::new(57);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U21_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U21_CURRENT_SENSOR: SensorId = SensorId::new(59);
+    pub const TPS546B24A_U21_CURRENT_SENSOR: SensorId = SensorId::new(58);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_U21_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_U21_VOLTAGE_SENSOR: SensorId = SensorId::new(60);
+    pub const TPS546B24A_U21_VOLTAGE_SENSOR: SensorId = SensorId::new(59);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U15_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U15_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(68);
+        SensorId::new(67);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U15_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U15_CURRENT_SENSOR: SensorId = SensorId::new(69);
+    pub const TPS546B24A_J61_U15_CURRENT_SENSOR: SensorId = SensorId::new(68);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U15_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U15_VOLTAGE_SENSOR: SensorId = SensorId::new(70);
+    pub const TPS546B24A_J61_U15_VOLTAGE_SENSOR: SensorId = SensorId::new(69);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U18_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U18_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(71);
+        SensorId::new(70);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U18_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U18_CURRENT_SENSOR: SensorId = SensorId::new(72);
+    pub const TPS546B24A_J61_U18_CURRENT_SENSOR: SensorId = SensorId::new(71);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U18_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U18_VOLTAGE_SENSOR: SensorId = SensorId::new(73);
+    pub const TPS546B24A_J61_U18_VOLTAGE_SENSOR: SensorId = SensorId::new(72);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U7_TEMPERATURE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
     pub const TPS546B24A_J61_U7_TEMPERATURE_SENSOR: SensorId =
-        SensorId::new(65);
+        SensorId::new(64);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U7_CURRENT_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U7_CURRENT_SENSOR: SensorId = SensorId::new(66);
+    pub const TPS546B24A_J61_U7_CURRENT_SENSOR: SensorId = SensorId::new(65);
 
     #[allow(dead_code)]
     pub const NUM_TPS546B24A_J61_U7_VOLTAGE_SENSORS: usize = 1;
 
     #[allow(dead_code)]
-    pub const TPS546B24A_J61_U7_VOLTAGE_SENSOR: SensorId = SensorId::new(67);
+    pub const TPS546B24A_J61_U7_VOLTAGE_SENSOR: SensorId = SensorId::new(66);
 }
