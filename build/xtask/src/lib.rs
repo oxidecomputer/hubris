@@ -3,10 +3,14 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! This library crate exists to make it possible to run `tests/`.
+//!
+//! It also makes it possible for out-of-tree projects to wrap `xtask`,
+//! see [`cli`].
 
 pub mod auxflash;
 pub mod caboose_pos;
 pub mod clean;
+pub mod cli;
 pub mod config;
 pub mod dist;
 pub mod flash;
