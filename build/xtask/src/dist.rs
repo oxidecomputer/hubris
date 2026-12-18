@@ -1335,14 +1335,17 @@ fn build_archive(
         archive.copy(cfg.dist_file("auxi.tlvc"), img_dir.join("auxi.tlvc"))?;
     }
 
-    // Copy `openocd.cfg` into the archive if it exists; it's not used for
-    // the LPC55 boards.
+    // Copy `openocd.cfg` into the archive if it exists.
     let openocd_cfg = chip_dir.join("openocd.cfg");
     if openocd_cfg.exists() {
         archive.copy(openocd_cfg, debug_dir.join("openocd.cfg"))?;
     }
-    archive
-        .copy(chip_dir.join("openocd.gdb"), debug_dir.join("openocd.gdb"))?;
+
+    // Copy `openocd.gdb` into the archive if it exists.
+    let openocd_gdb = chip_dir.join("openocd.gdb");
+    if openocd_gdb.exists() {
+        archive.copy(openocd_gdb, debug_dir.join("openocd.gdb"))?;
+    }
 
     //
     // Iterate over tasks looking for elements that should be copied into
@@ -2108,7 +2111,11 @@ fn check_dump_config(toml: &Config) -> Result<()> {
 
 /// Prints warning messages about priority inversions
 fn check_task_priorities(toml: &Config) -> Result<()> {
-    let idle_priority = toml.tasks["idle"].priority;
+    let idle_priority = toml
+        .tasks
+        .get("idle")
+        .ok_or_else(|| anyhow!("there must be a task named `idle`"))?
+        .priority;
     for (i, (name, task)) in toml.tasks.iter().enumerate() {
         for callee in task.task_slots.values() {
             let p = toml
