@@ -3,10 +3,14 @@
 // file, You can obtain one at https://mozilla.org/MPL/2.0/.
 
 //! This library crate exists to make it possible to run `tests/`.
+//!
+//! It also makes it possible for out-of-tree projects to wrap `xtask`,
+//! see [`cli`].
 
 pub mod auxflash;
 pub mod caboose_pos;
 pub mod clean;
+pub mod cli;
 pub mod config;
 pub mod dist;
 pub mod flash;
@@ -23,7 +27,21 @@ pub mod sizes;
 
 pub use crate::config::Config;
 use clap::Parser;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
+
+/// Returns the root of the Hubris checkout that this `xtask` was built from.
+///
+/// This isn't necessarily the **project** that's being built, which is always
+/// in the current directory.
+///
+/// The two will be the same for in-tree images.
+pub fn hubris_dir() -> &'static Path {
+    // The manifest is in `$HUBRIS_DIR/build/xtask/`.
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .ancestors()
+        .nth(2)
+        .unwrap()
+}
 
 #[derive(Clone, Debug, Parser)]
 pub struct HumilityArgs {

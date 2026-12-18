@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
+use crate::config::HubrisWorkspace;
 use anyhow::{Context, Result};
 
 /// Returns everything that `xtask clean-lite` should remove
@@ -17,6 +18,7 @@ fn find_targets(target: &Path) -> Result<Vec<PathBuf>> {
     for entry in read_dir(&target.join("bindeps"))? {
         work_dirs.push(entry.path());
     }
+    work_dirs.push(target.join(HubrisWorkspace::TARGET_SUBDIR));
 
     let mut out = vec![];
     for dir in &work_dirs {
