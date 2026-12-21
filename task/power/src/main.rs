@@ -29,14 +29,14 @@ use task_power_api::{
 use task_sensor_api as sensor_api;
 use userlib::{
     TaskId, sys_get_timer, task_slot,
-    units::{Amperes, Celsius, Ohms, Volts},
+    units::{Amperes, Celsius, Ohms, Volts, Watts},
 };
 use zerocopy::IntoBytes;
 
 use drv_i2c_api::{I2cDevice, ResponseCode};
 use drv_i2c_devices::{
-    CurrentSensor, InputCurrentSensor, InputVoltageSensor, TempSensor,
-    VoltageSensor,
+    CurrentSensor, InputCurrentSensor, InputVoltageSensor, PowerSensor,
+    TempSensor, VoltageSensor,
 };
 
 #[derive(Copy, Clone, PartialEq)]
@@ -105,6 +105,7 @@ struct PowerControllerConfig {
     input_voltage: Option<SensorId>,
     current: SensorId,
     input_current: Option<SensorId>,
+    power: Option<SensorId>,
     temperature: Option<SensorId>,
     phases: Option<&'static [u8]>,
 }
@@ -212,6 +213,15 @@ impl Device {
             Device::Mwocp67(dev) => dev.read_iin()?,
             Device::Mwocp68(dev) => dev.read_iin()?,
             // Do any other devices have IIN?
+            _ => return Err(ResponseCode::NoDevice),
+        };
+        Ok(r)
+    }
+
+    fn read_power(&self) -> Result<Watts, ResponseCode> {
+        let r = match &self {
+            Device::Raa229618(dev) => dev.read_power()?,
+            Device::Raa229620A(dev) => dev.read_power()?,
             _ => return Err(ResponseCode::NoDevice),
         };
         Ok(r)
@@ -326,6 +336,32 @@ macro_rules! rail_controller {
                 input_voltage: None,
                 current: sensors::[<$dev:upper _ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
+                temperature: Some(
+                    sensors::[<$dev:upper _ $rail:upper _TEMPERATURE_SENSOR>]
+                ),
+                phases: i2c_config::pmbus::[<$dev:upper _ $rail:upper _PHASES>],
+            }
+        }
+    };
+}
+
+#[allow(unused_macros)]
+macro_rules! rail_controller_power {
+    ($which:ident, $dev:ident, $rail:ident, $state:ident) => {
+        paste::paste! {
+            PowerControllerConfig {
+                state: $crate::PowerState::$state,
+                device: $crate::DeviceType::$which,
+                chip: $crate::DeviceChip::[< $dev:camel >],
+                builder: i2c_config::pmbus::$rail,
+                voltage: sensors::[<$dev:upper _ $rail:upper _VOLTAGE_SENSOR>],
+                input_voltage: None,
+                current: sensors::[<$dev:upper _ $rail:upper _CURRENT_SENSOR>],
+                input_current: None,
+                power: Some(
+                    sensors::[<$dev:upper _ $rail:upper _POWER_SENSOR>]
+                ),
                 temperature: Some(
                     sensors::[<$dev:upper _ $rail:upper _TEMPERATURE_SENSOR>]
                 ),
@@ -348,6 +384,7 @@ macro_rules! rail_controller_notemp {
                 input_voltage: None,
                 current: sensors::[<$dev:upper _ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: None,
                 phases: i2c_config::pmbus::[<$dev:upper _ $rail:upper _PHASES>],
             }
@@ -368,6 +405,7 @@ macro_rules! adm127x_controller {
                 input_voltage: None,
                 current: sensors::[<ADM127X_ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: Some(
                     sensors::[<ADM127X_ $rail:upper _TEMPERATURE_SENSOR>]
                 ),
@@ -390,6 +428,7 @@ macro_rules! ltc4282_controller {
                 input_voltage: None,
                 current: sensors::[<LTC4282_ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: None,
                 phases: None,
             }
@@ -410,6 +449,7 @@ macro_rules! lm5066_controller {
                 input_voltage: None,
                 current: sensors::[<LM5066_ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: Some(
                     sensors::[<LM5066_ $rail:upper _TEMPERATURE_SENSOR>]
                 ),
@@ -432,6 +472,7 @@ macro_rules! lm5066i_controller {
                 input_voltage: None,
                 current: sensors::[<LM5066I_ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: Some(
                     sensors::[<LM5066I_ $rail:upper _TEMPERATURE_SENSOR>]
                 ),
@@ -457,6 +498,7 @@ macro_rules! max5970_controller {
                 input_voltage: None,
                 current: sensors::[<MAX5970_ $rail:upper _CURRENT_SENSOR>],
                 input_current: None,
+                power: None,
                 temperature: None,
                 phases: None,
             }
@@ -481,6 +523,7 @@ macro_rules! mwocp67_controller {
                 input_current: Some(
                     sensors::[<MWOCP67_ $rail:upper _INPUT_CURRENT_SENSOR>]
                 ),
+                power: None,
                 temperature: None, // Temperature sensors are independent of
                                    // power rails and measured separately
                 phases: None,
@@ -506,6 +549,7 @@ macro_rules! mwocp68_controller {
                 input_current: Some(
                     sensors::[<MWOCP68_ $rail:upper _INPUT_CURRENT_SENSOR>]
                 ),
+                power: None,
                 temperature: None, // Temperature sensors are independent of
                                    // power rails and measured separately
                 phases: None,
@@ -595,6 +639,10 @@ impl ServerImpl {
                 sensor.nodata(c.voltage, NoData::DeviceOff, now);
                 sensor.nodata(c.current, NoData::DeviceOff, now);
 
+                if let Some(id) = c.power {
+                    sensor.nodata(id, NoData::DeviceOff, now);
+                }
+
                 if let Some(id) = c.temperature {
                     sensor.nodata(id, NoData::DeviceOff, now);
                 }
@@ -644,6 +692,17 @@ impl ServerImpl {
 
             if let Some(id) = c.input_current {
                 match dev.read_iin() {
+                    Ok(reading) => {
+                        sensor.post_now(id, reading.0);
+                    }
+                    Err(e) => {
+                        sensor.nodata_now(id, e.into());
+                    }
+                }
+            }
+
+            if let Some(id) = c.power {
+                match dev.read_power() {
                     Ok(reading) => {
                         sensor.post_now(id, reading.0);
                     }

@@ -5,8 +5,8 @@
 use core::cell::Cell;
 
 use crate::{
-    BadValidation, CurrentSensor, TempSensor, Validate, VoltageSensor,
-    pmbus_validate,
+    BadValidation, CurrentSensor, PowerSensor, TempSensor, Validate,
+    VoltageSensor, pmbus_validate,
 };
 use drv_i2c_api::*;
 use pmbus::commands::CommandCode;
@@ -248,5 +248,12 @@ impl CurrentSensor<Error> for Raa229620A {
     fn read_iout(&self) -> Result<Amperes, Error> {
         let iout = pmbus_rail_read!(self.device, self.rail, READ_IOUT)?;
         Ok(Amperes(iout.get()?.0))
+    }
+}
+
+impl PowerSensor<Error> for Raa229620A {
+    fn read_power(&self) -> Result<Watts, Error> {
+        let pout = pmbus_rail_read!(self.device, self.rail, READ_POUT)?;
+        Ok(Watts(pout.get()?.0))
     }
 }

@@ -17,10 +17,10 @@ const MAX5970_CONFIG_LEN: usize = 22;
 pub(crate) static CONTROLLER_CONFIG: [PowerControllerConfig;
     CONTROLLER_CONFIG_LEN] = [
     rail_controller!(IBC, bmr491, v12_sys_a2, A2),
-    rail_controller!(Core, raa229618, vdd_vcore, A0),
-    rail_controller!(Core, raa229618, vddcr_soc, A0),
-    rail_controller!(Mem, raa229618, vdd_mem_abcd, A0),
-    rail_controller!(Mem, raa229618, vdd_mem_efgh, A0),
+    rail_controller_power!(Core, raa229618, vdd_vcore, A0),
+    rail_controller_power!(Core, raa229618, vddcr_soc, A0),
+    rail_controller_power!(Mem, raa229618, vdd_mem_abcd, A0),
+    rail_controller_power!(Mem, raa229618, vdd_mem_efgh, A0),
     rail_controller!(MemVpp, isl68224, vpp_abcd, A0),
     rail_controller!(MemVpp, isl68224, vpp_efgh, A0),
     rail_controller!(MemVpp, isl68224, v1p8_sp3, A0),
