@@ -85,7 +85,7 @@ pub enum Workspace {
     /// The workspace of the project that's being built
     #[default]
     Project,
-    /// The workspace of the Hubris checkout that `xtask` came from
+    /// The workspace of the Hubris checkout that `kern` comes from
     Hubris,
 }
 

@@ -27,21 +27,7 @@ pub mod sizes;
 
 pub use crate::config::Config;
 use clap::Parser;
-use std::path::{Path, PathBuf};
-
-/// Returns the root of the Hubris checkout that this `xtask` was built from.
-///
-/// This isn't necessarily the **project** that's being built, which is always
-/// in the current directory.
-///
-/// The two will be the same for in-tree images.
-pub fn hubris_dir() -> &'static Path {
-    // The manifest is in `$HUBRIS_DIR/build/xtask/`.
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .ancestors()
-        .nth(2)
-        .unwrap()
-}
+use std::path::PathBuf;
 
 #[derive(Clone, Debug, Parser)]
 pub struct HumilityArgs {

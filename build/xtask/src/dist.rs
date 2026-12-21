@@ -158,12 +158,6 @@ impl PackageConfig {
             .ok_or_else(|| anyhow!("Could not get host from rustc"))?
             .to_string();
 
-        let mut extra_hash = fnv::FnvHasher::default();
-        for f in ["task-link.x", "task-rlink.x", "kernel-link.x"] {
-            let file_data = std::fs::read(linker_script(f))?;
-            file_data.hash(&mut extra_hash);
-        }
-
         // We require a board file in the `boards` directory
         let board_path =
             Path::new("boards").join(format!("{}.toml", toml.board));
@@ -171,12 +165,20 @@ impl PackageConfig {
             bail!("Failed to find {}", board_path.display());
         }
 
-        let remap_paths = Self::remap_paths(&sysroot, &toml.target)?;
-
         let metadata = cargo_metadata::MetadataCommand::new()
             .manifest_path("./Cargo.toml")
             .exec()?;
-        let hubris = HubrisCheckout::load()?;
+        let hubris = HubrisCheckout::load(&metadata)?;
+
+        let remap_paths =
+            Self::remap_paths(&sysroot, &toml.target, hubris.dir())?;
+
+        let mut extra_hash = fnv::FnvHasher::default();
+        for f in ["task-link.x", "task-rlink.x", "kernel-link.x"] {
+            let file_data = std::fs::read(linker_script(&hubris, f))?;
+            file_data.hash(&mut extra_hash);
+        }
+
         Ok(Self {
             app_src_dir: app_src_dir.to_path_buf(),
             toml,
@@ -230,6 +232,7 @@ impl PackageConfig {
     fn remap_paths(
         sysroot: &Path,
         target: &str,
+        hubris_dir: &Path,
     ) -> Result<BTreeMap<PathBuf, &'static str>> {
         // Panic messages in crates have a long prefix; we'll shorten it using
         // the --remap-path-prefix argument to reduce message size.  This is
@@ -292,7 +295,7 @@ impl PackageConfig {
         let build_dir = |target_dir: &Path| {
             target_dir.join(target).join("release").join("build")
         };
-        let hubris_dir = dunce::canonicalize(crate::hubris_dir())?;
+        let hubris_dir = dunce::canonicalize(hubris_dir)?;
         remap_paths
             .insert(build_dir(&hubris_dir.join("target")), "/hubris/build");
         remap_paths.insert(hubris_dir.clone(), "/hubris");
@@ -570,8 +573,8 @@ impl PackageConfig {
 }
 
 /// Returns the path to one of Hubris's linker scripts.
-fn linker_script(name: &str) -> PathBuf {
-    crate::hubris_dir().join("build").join(name)
+fn linker_script(hubris: &HubrisCheckout, name: &str) -> PathBuf {
+    hubris.dir().join("build").join(name)
 }
 
 pub fn list_tasks(app_toml: &Path) -> Result<()> {
@@ -1506,7 +1509,7 @@ fn build_task(cfg: &PackageConfig, name: &str) -> Result<()> {
     let task_toml = &cfg.toml.tasks[name];
 
     // Use relocatable linker script for this build
-    fs::copy(linker_script("task-rlink.x"), "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-rlink.x"), "target/link.x")?;
     // Append any task-specific sections.
     {
         let mut linkscr = std::fs::OpenOptions::new()
@@ -1815,7 +1818,7 @@ fn link_task(
         image_name,
     )
     .context(format!("failed to generate linker script for {name}"))?;
-    fs::copy(linker_script("task-link.x"), "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-link.x"), "target/link.x")?;
 
     // Link the static archive
     link(cfg, format!("{name}.elf"), format!("{image_name}/{name}"))
@@ -1851,7 +1854,7 @@ fn link_dummy_task(
         &cfg.toml.image_names[0],
     )
     .context(format!("failed to generate linker script for {name}"))?;
-    fs::copy(linker_script("task-tlink.x"), "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-tlink.x"), "target/link.x")?;
 
     // Link the static archive
     link(cfg, format!("{name}.elf"), format!("{name}.tmp"))
@@ -1932,7 +1935,7 @@ fn build_kernel(
         image_name,
     )?;
 
-    fs::copy(linker_script("kernel-link.x"), "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "kernel-link.x"), "target/link.x")?;
 
     let image_id = image_id.finish();
 
