@@ -3,6 +3,11 @@ name = "xtask"
 version = "1.0.0"
 edition = "2024"
 
+[package.metadata.hubris]
+# All `package.metadata.hubris.core` crates are checked for consistency
+# when used from an external project.
+core = true
+
 [dependencies]
 anyhow = { workspace = true }
 atty = { workspace = true }

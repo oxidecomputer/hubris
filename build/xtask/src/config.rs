@@ -683,12 +683,217 @@ pub struct BuildConfig<'a> {
     pub args: Vec<String>,
     pub env: BTreeMap<String, String>,
 
+    /// The Cargo workspace that this crate is built in.
+    pub workspace: BuildWorkspace<'a>,
+
     /// Sysroot to a specific Rust installation
     ///
     /// `cargo` is called from the sysroot instead of using the system façade
     /// (which may go through `rustup`).  This saves a few hundred milliseconds
     /// per `cargo` invocation.
     pub sysroot: &'a Path,
+}
+
+/// The Hubris workspace, as seen from an out-of-tree project.
+///
+/// Cargo can only select the features of packages in the workspace that it is
+/// run in, so tasks whose crates are in the Hubris repo have to be built in
+/// THAT workspace. This allows them to get Hubris's own profiles, patches and
+/// lockfile.
+///
+/// Although cargo is *invoked* in the context of the hubris workspace, no
+/// changes are made in that folder (including lockfiles or target/ output).
+/// We pass `--locked` to ensure the lockfile isn't modified, and `target_dir`
+/// is used to control where the artifacts of building the hubris crate are
+/// placed.
+pub struct HubrisWorkspace {
+    /// Absolute path to the root of the Hubris checkout.
+    pub dir: PathBuf,
+
+    /// Path to the Hubris checkout's top-level `Cargo.toml`.
+    pub manifest_path: PathBuf,
+
+    /// Absolute path to this workspace's target directory, which is inside the
+    /// project's (at [`Self::TARGET_SUBDIR`]).
+    pub target_dir: PathBuf,
+
+    /// Metadata for the Hubris workspace, used to find its packages.
+    pub metadata: cargo_metadata::Metadata,
+}
+
+impl HubrisWorkspace {
+    /// Name of this workspace's target directory, inside the project's `target`
+    /// directory.
+    pub const TARGET_SUBDIR: &str = "hubris-workspace";
+}
+
+/// Where is the Hubris checkout, relative to the project being built.
+#[allow(clippy::large_enum_variant)]
+pub enum HubrisCheckout {
+    /// The project is the Hubris checkout itself.
+    InTree,
+    /// The project is outside the Hubris checkout (at the given workspace).
+    External(HubrisWorkspace),
+}
+
+impl HubrisCheckout {
+    /// Finds the Hubris checkout that the project's `kern` dependency comes
+    /// from, and checks that the other core crates come from it too.
+    ///
+    /// See `package.metadata.hubris` in `Cargo.toml`s.
+    ///
+    /// `project` is the metadata of the workspace in the current directory.
+    pub fn load(project: &cargo_metadata::Metadata) -> Result<Self> {
+        let kern = project
+            .packages
+            .iter()
+            .find(|p| p.name.as_str() == "kern")
+            .context(
+                "could not find the Hubris checkout, because no crate in \
+                 this workspace depends on `kern`",
+            )?;
+        if project.workspace_members.contains(&kern.id) {
+            check_core_crates(project, project)?;
+            return Ok(Self::InTree);
+        }
+
+        // Given a workspace member's manifest, Cargo loads the whole
+        // workspace, so this also tells us where the root is.
+        //
+        // `cargo metadata` potentially updates `Cargo.lock`, so we pass
+        // `--locked` to avoid this.
+        let metadata = cargo_metadata::MetadataCommand::new()
+            .manifest_path(&kern.manifest_path)
+            .other_options(vec!["--locked".to_string()])
+            .exec()
+            .with_context(|| {
+                format!(
+                    "could not load the Hubris workspace containing {}",
+                    kern.manifest_path
+                )
+            })?;
+        check_core_crates(project, &metadata)?;
+
+        let dir = dunce::canonicalize(&metadata.workspace_root)?;
+        let project_dir = dunce::canonicalize(&project.workspace_root)?;
+        Ok(Self::External(HubrisWorkspace {
+            manifest_path: dir.join("Cargo.toml"),
+            dir,
+            target_dir: project_dir
+                .join("target")
+                .join(HubrisWorkspace::TARGET_SUBDIR),
+            metadata,
+        }))
+    }
+
+    /// Returns the root of the Hubris checkout.
+    pub fn dir(&self) -> &Path {
+        match self {
+            // `xtask` always runs in the root of the project.
+            Self::InTree => Path::new("."),
+            Self::External(workspace) => &workspace.dir,
+        }
+    }
+}
+
+/// Checks that every core crate the project uses is the one in the Hubris
+/// checkout.
+///
+/// Core crates rely on matching versions of each other (e.g. for the syscall
+/// ABI, or the environment variables that `xtask` passes to build scripts).
+///
+/// This checks any crate with `core = true` set in `[package.metadata.hubris]`.
+fn check_core_crates(
+    project: &cargo_metadata::Metadata,
+    hubris: &cargo_metadata::Metadata,
+) -> Result<()> {
+    let is_marked = |p: &cargo_metadata::Package| {
+        p.metadata["hubris"]["core"].as_bool() == Some(true)
+    };
+    let hubris_core: BTreeMap<&str, &cargo_metadata::Package> = hubris
+        .workspace_packages()
+        .into_iter()
+        .filter(|p| is_marked(p))
+        .map(|p| (p.name.as_str(), p))
+        .collect();
+    if hubris_core.is_empty() {
+        bail!(
+            "no core crates found in {}; is it a Hubris checkout that \
+             supports out-of-tree projects?",
+            hubris.workspace_root
+        );
+    }
+
+    let mut mismatched = vec![];
+    for p in &project.packages {
+        // Nothing can link against a package without a library, so a project
+        // is allowed to have its own binary crate named `xtask`.
+        if !p.targets.iter().any(|t| t.is_lib()) {
+            continue;
+        }
+
+        // Also match by name, to catch a replacement for a core crate that
+        // isn't marked as one.
+        let expected = hubris_core.get(p.name.as_str());
+        if expected.is_none() && !is_marked(p) {
+            continue;
+        }
+        let matches = match expected {
+            Some(e) => {
+                dunce::canonicalize(&e.manifest_path)?
+                    == dunce::canonicalize(&p.manifest_path)?
+            }
+            None => false,
+        };
+        if !matches {
+            mismatched.push(format!("  {} from {}", p.name, p.manifest_path));
+        }
+    }
+    if !mismatched.is_empty() {
+        mismatched.sort();
+        bail!(
+            "Hubris's core crates must all come from the same checkout. \
+             `kern` is from {}, but these are not:\n{}\n\
+             Use the same path, or the same git URL and revision, for every \
+             Hubris dependency (and in every `[patch]`)",
+            hubris.workspace_root,
+            mismatched.join("\n"),
+        );
+    }
+    Ok(())
+}
+
+/// The Cargo workspace that one crate is built in.
+#[derive(Copy, Clone)]
+pub enum BuildWorkspace<'a> {
+    /// The local project directory. Can be the `hubris/` workspace itself (for
+    /// first party dev), or someone else's project directory.
+    Current,
+    /// Hubris's workspace, for a task with `workspace = "hubris"` in an
+    /// out-of-tree project.
+    ExternalHubris(&'a HubrisWorkspace),
+}
+
+impl BuildWorkspace<'_> {
+    /// Adds arguments and environment that make a `cargo` command run in
+    /// this workspace.
+    ///
+    /// For an external Hubris workspace, the target directory is set with an
+    /// env var, because not every subcommand accepts `--target-dir`.
+    ///
+    /// Passing `--locked` stops Cargo from rewriting the Hubris checkout's
+    /// `Cargo.lock` if it's out of date (and potentially somewhere read-only).
+    pub fn configure_cargo(&self, cmd: &mut std::process::Command) {
+        match self {
+            // Cargo uses the current directory's workspace by default.
+            BuildWorkspace::Current => {}
+            BuildWorkspace::ExternalHubris(workspace) => {
+                cmd.arg("--manifest-path").arg(&workspace.manifest_path);
+                cmd.arg("--locked");
+                cmd.env("CARGO_TARGET_DIR", &workspace.target_dir);
+            }
+        }
+    }
 }
 
 impl BuildConfig<'_> {
@@ -707,6 +912,7 @@ impl BuildConfig<'_> {
             std::process::Command::new(self.sysroot.join("bin").join("cargo"));
 
         cmd.arg(subcommand);
+        self.workspace.configure_cargo(&mut cmd);
         cmd.arg("-p").arg(&self.crate_name);
         for a in &self.args {
             cmd.arg(a);

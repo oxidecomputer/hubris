@@ -3,6 +3,11 @@ name = "kerncore"
 version = "0.1.0"
 edition = "2024"
 
+[package.metadata.hubris]
+# All `package.metadata.hubris.core` crates are checked for consistency
+# when used from an external project.
+core = true
+
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
 
 [dependencies]

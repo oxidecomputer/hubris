@@ -16,11 +16,15 @@ use atty::Stream;
 use indexmap::IndexMap;
 use multimap::MultiMap;
 use path_slash::{PathBufExt, PathExt};
+use toml_task::Workspace;
 use zerocopy::IntoBytes;
 
 use crate::{
     caboose_pos,
-    config::{BuildConfig, CabooseConfig, Config, DEFAULT_RAM_NAME},
+    config::{
+        BuildConfig, BuildWorkspace, CabooseConfig, Config, DEFAULT_RAM_NAME,
+        HubrisCheckout, HubrisWorkspace,
+    },
     sizes::load_task_size,
 };
 
@@ -91,6 +95,9 @@ pub struct PackageConfig {
     /// Workspace metadata
     pub metadata: cargo_metadata::Metadata,
 
+    /// Whether we are building inside the Hubris repo itself.
+    hubris: HubrisCheckout,
+
     /// Add `-v` to various build commands
     verbose: bool,
 
@@ -151,12 +158,6 @@ impl PackageConfig {
             .ok_or_else(|| anyhow!("Could not get host from rustc"))?
             .to_string();
 
-        let mut extra_hash = fnv::FnvHasher::default();
-        for f in ["task-link.x", "task-rlink.x", "kernel-link.x"] {
-            let file_data = std::fs::read(Path::new("build").join(f))?;
-            file_data.hash(&mut extra_hash);
-        }
-
         // We require a board file in the `boards` directory
         let board_path =
             Path::new("boards").join(format!("{}.toml", toml.board));
@@ -164,15 +165,25 @@ impl PackageConfig {
             bail!("Failed to find {}", board_path.display());
         }
 
-        let remap_paths = Self::remap_paths(&sysroot, &toml.target)?;
-
         let metadata = cargo_metadata::MetadataCommand::new()
             .manifest_path("./Cargo.toml")
             .exec()?;
+        let hubris = HubrisCheckout::load(&metadata)?;
+
+        let remap_paths =
+            Self::remap_paths(&sysroot, &toml.target, hubris.dir())?;
+
+        let mut extra_hash = fnv::FnvHasher::default();
+        for f in ["task-link.x", "task-rlink.x", "kernel-link.x"] {
+            let file_data = std::fs::read(linker_script(&hubris, f))?;
+            file_data.hash(&mut extra_hash);
+        }
+
         Ok(Self {
             app_src_dir: app_src_dir.to_path_buf(),
             toml,
             metadata,
+            hubris,
             verbose,
             edges,
             dist_dir,
@@ -181,6 +192,29 @@ impl PackageConfig {
             remap_paths,
             link_script_hash: extra_hash.finish(),
         })
+    }
+
+    /// Returns the workspace to build a task in.
+    fn task_workspace(&self, task_name: &str) -> BuildWorkspace<'_> {
+        let task_workspace = self.toml.tasks[task_name].workspace;
+        match (&self.hubris, task_workspace) {
+            (HubrisCheckout::External(hubris), Workspace::Hubris) => {
+                BuildWorkspace::ExternalHubris(hubris)
+            }
+            // In-tree, Hubris's workspace is the current one.
+            (HubrisCheckout::InTree, Workspace::Hubris) => {
+                BuildWorkspace::Current
+            }
+            (_, Workspace::Project) => BuildWorkspace::Current,
+        }
+    }
+
+    /// Returns the metadata of the workspace that a task is built in.
+    fn task_metadata(&self, task_name: &str) -> &cargo_metadata::Metadata {
+        match self.task_workspace(task_name) {
+            BuildWorkspace::Current => &self.metadata,
+            BuildWorkspace::ExternalHubris(hubris) => &hubris.metadata,
+        }
     }
 
     fn img_dir(&self, img_name: &str) -> PathBuf {
@@ -198,6 +232,7 @@ impl PackageConfig {
     fn remap_paths(
         sysroot: &Path,
         target: &str,
+        hubris_dir: &Path,
     ) -> Result<BTreeMap<PathBuf, &'static str>> {
         // Panic messages in crates have a long prefix; we'll shorten it using
         // the --remap-path-prefix argument to reduce message size.  This is
@@ -254,23 +289,28 @@ impl PackageConfig {
             "/rustlib",
         );
 
-        if let Ok(dir) = std::env::var("CARGO_MANIFEST_DIR") {
-            let mut hubris_dir = dunce::canonicalize(dir)?;
-            hubris_dir.pop();
-            hubris_dir.pop();
-            remap_paths.insert(hubris_dir.to_path_buf(), "/hubris");
-            // Shorten the build directories from
-            // `hubris/target/thumbv7em-none-eabihf/release/build` to just
-            // `hubris/build`
+        // Shorten the build directories from
+        // `hubris/target/thumbv7em-none-eabihf/release/build` to just
+        // `hubris/build`
+        let build_dir = |target_dir: &Path| {
+            target_dir.join(target).join("release").join("build")
+        };
+        let hubris_dir = dunce::canonicalize(hubris_dir)?;
+        remap_paths
+            .insert(build_dir(&hubris_dir.join("target")), "/hubris/build");
+        remap_paths.insert(hubris_dir.clone(), "/hubris");
+
+        // In an out-of-tree project, the project's own paths become
+        // `/project`.
+        let project_dir = dunce::canonicalize(std::env::current_dir()?)?;
+        if project_dir != hubris_dir {
+            let project_target = project_dir.join("target");
+            remap_paths.insert(build_dir(&project_target), "/project/build");
             remap_paths.insert(
-                hubris_dir
-                    .to_path_buf()
-                    .join("target")
-                    .join(target)
-                    .join("release")
-                    .join("build"),
+                build_dir(&project_target.join(HubrisWorkspace::TARGET_SUBDIR)),
                 "/hubris/build",
             );
+            remap_paths.insert(project_dir, "/project");
         }
         Ok(remap_paths)
     }
@@ -375,6 +415,7 @@ impl PackageConfig {
             args,
             env,
             crate_name: crate_name.to_string(),
+            workspace: BuildWorkspace::Current,
             sysroot: &self.sysroot,
             out_path,
         }
@@ -415,6 +456,14 @@ impl PackageConfig {
             task_toml.no_default_features,
             &task_toml.features,
         );
+
+        // For "hubris" workspaces, place the build artifacts in our area,
+        // instead of in a potentially read-only checkout of the hubris repo.
+        out.workspace = self.task_workspace(task_name);
+        if let BuildWorkspace::ExternalHubris(_) = out.workspace {
+            out.out_path =
+                Path::new(HubrisWorkspace::TARGET_SUBDIR).join(out.out_path);
+        }
 
         //
         // We allow for task- and app-specific configuration to be passed
@@ -521,6 +570,11 @@ impl PackageConfig {
                 output
             })
     }
+}
+
+/// Returns the path to one of Hubris's linker scripts.
+fn linker_script(hubris: &HubrisCheckout, name: &str) -> PathBuf {
+    hubris.dir().join("build").join(name)
 }
 
 pub fn list_tasks(app_toml: &Path) -> Result<()> {
@@ -706,7 +760,7 @@ pub fn package(
     if dirty_ok {
         println!("note: not doing a clean build because you asked for it");
     } else {
-        check_rebuild(&cfg.toml)?;
+        check_rebuild(&cfg)?;
     }
 
     // Build all tasks (which are relocatable executables, so they are not
@@ -1284,14 +1338,17 @@ fn build_archive(
         archive.copy(cfg.dist_file("auxi.tlvc"), img_dir.join("auxi.tlvc"))?;
     }
 
-    // Copy `openocd.cfg` into the archive if it exists; it's not used for
-    // the LPC55 boards.
+    // Copy `openocd.cfg` into the archive if it exists.
     let openocd_cfg = chip_dir.join("openocd.cfg");
     if openocd_cfg.exists() {
         archive.copy(openocd_cfg, debug_dir.join("openocd.cfg"))?;
     }
-    archive
-        .copy(chip_dir.join("openocd.gdb"), debug_dir.join("openocd.gdb"))?;
+
+    // Copy `openocd.gdb` into the archive if it exists.
+    let openocd_gdb = chip_dir.join("openocd.gdb");
+    if openocd_gdb.exists() {
+        archive.copy(openocd_gdb, debug_dir.join("openocd.gdb"))?;
+    }
 
     //
     // Iterate over tasks looking for elements that should be copied into
@@ -1314,7 +1371,7 @@ fn build_archive(
                 Some(config) => match config.get(c) {
                     Some(ordered_toml::Value::String(s)) => {
                         let pkg = cfg
-                            .metadata
+                            .task_metadata(name)
                             .packages
                             .iter()
                             .find(|p| p.name.as_str() == task.name)
@@ -1380,7 +1437,8 @@ fn check_task_names(toml: &Config, task_names: &[String]) -> Result<()> {
 }
 
 /// Checks the buildstamp file and runs `cargo clean` if invalid
-fn check_rebuild(toml: &Config) -> Result<()> {
+fn check_rebuild(cfg: &PackageConfig) -> Result<()> {
+    let toml = &cfg.toml;
     let buildstamp_file = Path::new("target").join("buildstamp");
     let rebuild = match std::fs::read(&buildstamp_file) {
         Ok(contents) => {
@@ -1405,6 +1463,7 @@ fn check_rebuild(toml: &Config) -> Result<()> {
     if rebuild {
         println!("app.toml has changed; rebuilding all tasks");
         let mut names = vec![toml.kernel.name.as_str()];
+        let mut hubris_names = vec![];
         for name in toml.tasks.keys() {
             // This may feel redundant: don't we already have the name?
             // Well, consider our supervisor:
@@ -1415,9 +1474,21 @@ fn check_rebuild(toml: &Config) -> Result<()> {
             // The "name" in the key is `jefe`, but the package (crate)
             // name is in `tasks.jefe.name`, and that's what we need to
             // give to `cargo`.
+            let names = match cfg.task_workspace(name) {
+                BuildWorkspace::Current => &mut names,
+                BuildWorkspace::ExternalHubris(_) => &mut hubris_names,
+            };
             names.push(toml.tasks[name].name.as_str());
         }
-        cargo_clean(&names, &toml.target)?;
+        cargo_clean(&names, &toml.target, BuildWorkspace::Current)?;
+        // `cargo clean` with no packages would clean everything, avoid doing
+        // that.
+        if let HubrisCheckout::External(hubris) = &cfg.hubris
+            && !hubris_names.is_empty()
+        {
+            let workspace = BuildWorkspace::ExternalHubris(hubris);
+            cargo_clean(&hubris_names, &toml.target, workspace)?;
+        }
     }
 
     // now that we're clean, update our buildstamp file; any failure to build
@@ -1438,7 +1509,7 @@ fn build_task(cfg: &PackageConfig, name: &str) -> Result<()> {
     let task_toml = &cfg.toml.tasks[name];
 
     // Use relocatable linker script for this build
-    fs::copy("build/task-rlink.x", "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-rlink.x"), "target/link.x")?;
     // Append any task-specific sections.
     {
         let mut linkscr = std::fs::OpenOptions::new()
@@ -1468,7 +1539,7 @@ pub fn build_task_bindep(
     );
     // Find the manifest for our bindep (by name)
     let pkg = cfg
-        .metadata
+        .task_metadata(task_name)
         .packages
         .iter()
         .find(|p| p.name.as_str() == dep.name)
@@ -1482,6 +1553,13 @@ pub fn build_task_bindep(
     cmd.arg("--release");
     cmd.arg(format!("--target-dir={}", target_dir.display()));
     cmd.arg(format!("--manifest-path={}", pkg.manifest_path));
+
+    // A bindep of a task from the Hubris workspace is in that workspace too.
+    // We pass `--locked` to avoid updating the lockfile of a read only clone.
+    if let BuildWorkspace::ExternalHubris(_) = cfg.task_workspace(task_name) {
+        cmd.arg("--locked");
+    }
+
     cmd.arg(format!("--target={}", dep.target));
     cmd.arg(format!("--features={}", dep.features.join(",")));
 
@@ -1740,7 +1818,7 @@ fn link_task(
         image_name,
     )
     .context(format!("failed to generate linker script for {name}"))?;
-    fs::copy("build/task-link.x", "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-link.x"), "target/link.x")?;
 
     // Link the static archive
     link(cfg, format!("{name}.elf"), format!("{image_name}/{name}"))
@@ -1776,7 +1854,7 @@ fn link_dummy_task(
         &cfg.toml.image_names[0],
     )
     .context(format!("failed to generate linker script for {name}"))?;
-    fs::copy("build/task-tlink.x", "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "task-tlink.x"), "target/link.x")?;
 
     // Link the static archive
     link(cfg, format!("{name}.elf"), format!("{name}.tmp"))
@@ -1857,7 +1935,7 @@ fn build_kernel(
         image_name,
     )?;
 
-    fs::copy("build/kernel-link.x", "target/link.x")?;
+    fs::copy(linker_script(&cfg.hubris, "kernel-link.x"), "target/link.x")?;
 
     let image_id = image_id.finish();
 
@@ -2036,7 +2114,11 @@ fn check_dump_config(toml: &Config) -> Result<()> {
 
 /// Prints warning messages about priority inversions
 fn check_task_priorities(toml: &Config) -> Result<()> {
-    let idle_priority = toml.tasks["idle"].priority;
+    let idle_priority = toml
+        .tasks
+        .get("idle")
+        .ok_or_else(|| anyhow!("there must be a task named `idle`"))?
+        .priority;
     for (i, (name, task)) in toml.tasks.iter().enumerate() {
         for callee in task.task_slots.values() {
             let p = toml
@@ -2341,10 +2423,17 @@ fn build(
     // which causes the later one to go unused.  Let's detect this explicitly!
     cmd.arg("-Dunused_attributes");
 
+    // Cargo runs `rustc` in the root of the workspace that it's building, so a
+    // relative path only works for the one in the current directory.
+    let link_script_dir = match build_config.workspace {
+        BuildWorkspace::Current => cargo_out.clone(),
+        BuildWorkspace::ExternalHubris(_) => std::path::absolute(&cargo_out)?,
+    };
+
     cmd.arg("-C")
         .arg("link-arg=-Tlink.x")
         .arg("-L")
-        .arg(format!("{}", cargo_out.display()));
+        .arg(format!("{}", link_script_dir.display()));
     if reloc {
         cmd.arg("-C").arg("link-arg=-r");
     }
@@ -3405,9 +3494,14 @@ fn get_git_status() -> Result<(String, bool)> {
     Ok((rev, !status.success()))
 }
 
-fn cargo_clean(names: &[&str], target: &str) -> Result<()> {
+fn cargo_clean(
+    names: &[&str],
+    target: &str,
+    workspace: BuildWorkspace<'_>,
+) -> Result<()> {
     let mut cmd = Command::new("cargo");
     cmd.arg("clean");
+    workspace.configure_cargo(&mut cmd);
     println!("cleaning {names:?}");
     for name in names {
         cmd.arg("-p").arg(name);

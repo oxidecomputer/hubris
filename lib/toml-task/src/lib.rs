@@ -17,6 +17,11 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
 pub struct Task<T = ordered_toml::Value> {
     pub name: String,
+
+    /// Workspace that the task's crate is built in
+    #[serde(default, skip_serializing_if = "Workspace::is_project")]
+    pub workspace: Workspace,
+
     pub priority: u8,
     pub stacksize: Option<u32>,
     #[serde(default)]
@@ -66,6 +71,28 @@ pub struct Task<T = ordered_toml::Value> {
     pub no_default_features: bool,
     #[serde(default)]
     pub bindeps: Vec<TaskBinDep>,
+}
+
+/// The Cargo workspace that a task's crate is a member of.
+///
+/// This only makes a difference to out-of-tree projects. In-tree, both of these
+/// are the Hubris workspace.
+#[derive(
+    Copy, Clone, Debug, Default, Deserialize, Serialize, Eq, PartialEq,
+)]
+#[serde(rename_all = "kebab-case")]
+pub enum Workspace {
+    /// The workspace of the project that's being built
+    #[default]
+    Project,
+    /// The workspace of the Hubris checkout that `kern` comes from
+    Hubris,
+}
+
+impl Workspace {
+    fn is_project(&self) -> bool {
+        *self == Self::Project
+    }
 }
 
 impl<T> Task<T> {
