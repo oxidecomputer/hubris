@@ -25,10 +25,10 @@ const MAX5970_CONFIG_LEN: usize = 22;
 pub(crate) static CONTROLLER_CONFIG: [PowerControllerConfig;
     CONTROLLER_CONFIG_LEN] = [
     rail_controller!(IBC, bmr491, v12_sys_a2, A2),
-    rail_controller!(Core, raa229620A, vddcr_cpu0_a0, A0),
-    rail_controller!(Core, raa229620A, vddcr_soc_a0, A0),
-    rail_controller!(Core, raa229620A, vddcr_cpu1_a0, A0),
-    rail_controller!(Core, raa229620A, vddio_sp5_a0, A0),
+    rail_controller_power!(Core, raa229620A, vddcr_cpu0_a0, A0),
+    rail_controller_power!(Core, raa229620A, vddcr_soc_a0, A0),
+    rail_controller_power!(Core, raa229620A, vddcr_cpu1_a0, A0),
+    rail_controller_power!(Core, raa229620A, vddio_sp5_a0, A0),
     rail_controller_notemp!(Core, isl68224, v1p1_sp5_a0, A0),
     rail_controller_notemp!(Core, isl68224, v1p8_sp5_a1, A0), // XXX A0 or A2?
     rail_controller_notemp!(Core, isl68224, v3p3_sp5_a1, A0), // XXX A0 or A2?

@@ -267,7 +267,7 @@ pub trait TempSensor<T: core::convert::Into<drv_i2c_api::ResponseCode>> {
 }
 
 pub trait PowerSensor<T: core::convert::Into<drv_i2c_api::ResponseCode>> {
-    fn read_power(&mut self) -> Result<userlib::units::Watts, T>;
+    fn read_power(&self) -> Result<userlib::units::Watts, T>;
 }
 
 pub trait CurrentSensor<T: core::convert::Into<drv_i2c_api::ResponseCode>> {
