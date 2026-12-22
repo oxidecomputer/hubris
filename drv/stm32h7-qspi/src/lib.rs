@@ -58,6 +58,69 @@ impl Qspi {
         }
     }
 
+    /// Address Errata ES0392 2.7.4
+    ///
+    /// Quoth the errata:
+    ///
+    /// ## QUADSPI internal timing criticality
+    ///
+    /// Description
+    ///
+    /// The timing of some internal signals of the QUADSPI peripheral is
+    /// critical and can lead to a general failure of the peripheral. Due to the
+    /// undeterministic conditions, it is recommended to systematically apply
+    /// the workaround as described to avoid any issue.
+    ///
+    /// The code below have to be executed upon reset and upon switching from
+    /// memory-mapped to any other mode.
+    fn mitigate_errata_es0392_2_7_4(&self) {
+        // Example code from the errata document inlined below for illustration
+        // purposes.
+
+        // Save QSPI_CR and QSPI_CCR values if necessary.
+        //
+        // ensure that prescaling factor is not at maximum, and disable the
+        // peripheral.
+        // QSPI->QSPI_CR = 0;
+        self.reg.cr.write(|w| unsafe { w.bits(0) });
+
+        // wait for BUSY flag to fall if not already low
+        // while(QSPI->QSPI_SR & 0x20){};
+        while self.reg.sr.read().busy().bit_is_set() {}
+
+        // set maximum prescaling factor, and enable the peripheral
+        // QSPI->QSPI_CR = 0xFF000001;
+        #[rustfmt::skip]
+        self.reg.cr.write(|w| unsafe {
+            w.prescaler().bits(0xFFu8);
+            w.en().set_bit()
+        });
+
+        // activate the free-running clock
+        // QSPI->QSPI_CCR = 0x20000000;
+        //
+        // NOTE: the current PAC is missing the "FRCM" field which should be bit
+        // 29, writing raw value here instead.
+        self.reg.ccr.write(|w| unsafe { w.bits(0x2000_0000) });
+
+        // repeat the previous instruction to prevent a back-to-back disable
+        // QSPI->QSPI_CCR = 0x20000000;
+        self.reg.ccr.write(|w| unsafe { w.bits(0x2000_0000) });
+
+        // The following command must complete less than 127 kernel clocks after
+        // the first write to the QSPI_CCR register
+        //
+        // disable QSPI
+        // QSPI->QSPI_CR = 0;
+        self.reg.cr.write(|w| unsafe { w.bits(0) });
+
+        // wait for busy to fall
+        // while(QSPI->QSPI_SR & 0x20){};
+        while self.reg.sr.read().busy().bit_is_set() {}
+
+        // Restore CR and CCR values if necessary
+    }
+
     /// Sets up the QSPI controller with some canned settings.
     ///
     /// The controller must have clock enabled and be out of reset before
@@ -67,6 +130,12 @@ impl Qspi {
     pub fn configure(&self, divider: u8, l2size: u8) {
         assert!(divider > 0);
         assert!(l2size > 0 && l2size < 64);
+
+        // First, mitigate errata before we do anything else. We don't need to
+        // store off or restore the state of the registers that will be
+        // overwritten here, as we apply this once on setup and then configure
+        // all fields we need below.
+        self.mitigate_errata_es0392_2_7_4();
 
         #[rustfmt::skip]
         self.reg.cr.write(|w| unsafe {
