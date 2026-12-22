@@ -165,6 +165,7 @@ impl RegionDesc {
 
         ratts.contains(RegionAttributes::WRITE)
             && !ratts.contains(RegionAttributes::DEVICE)
+            && !ratts.contains(RegionAttributes::NO_DUMP)
     }
 }
 
@@ -210,7 +211,9 @@ bitflags::bitflags! {
         ///
         /// This is ignored for `DEVICE` memory, which is already not cached.
         const DMA = 1 << 4;
+        /// Region is ALWAYS excluded from dumps.
+        const NO_DUMP = 1 << 5;
 
-        const RESERVED = !((1 << 5) - 1);
+        const RESERVED = !((1 << 6) - 1);
     }
 }

@@ -660,6 +660,8 @@ pub struct Output {
     pub execute: bool,
     #[serde(default)]
     pub dma: bool,
+    #[serde(default)]
+    pub no_dump: bool,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

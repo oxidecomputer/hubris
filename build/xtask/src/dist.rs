@@ -2994,6 +2994,7 @@ pub fn make_kconfig(
                     write: true,
                     execute: false,
                     special_role: Some(build_kconfig::SpecialRole::Device),
+                    no_dump: false,
                 },
             },
         );
@@ -3017,6 +3018,7 @@ pub fn make_kconfig(
                     write: false,
                     execute: true,
                     special_role: None,
+                    no_dump: false,
                 },
             },
         );
@@ -3033,6 +3035,7 @@ pub fn make_kconfig(
                     write: false,
                     execute: false,
                     special_role: None,
+                    no_dump: false,
                 },
             },
         );
@@ -3108,6 +3111,7 @@ pub fn make_kconfig(
                         } else {
                             None
                         },
+                        no_dump: out.no_dump,
                     },
                 })
                 .sizes
