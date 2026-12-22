@@ -3,27 +3,26 @@ source: build/xtask/tests/i2c-codegen.rs
 expression: desc.to_string()
 ---
 by_device:
-  - DeviceKey { device: "adm127x", kind: Temperature } :: [0, 11, 18, 36, 39]
-  - DeviceKey { device: "adm127x", kind: Current } :: [1, 12, 19, 37, 40]
-  - DeviceKey { device: "adm127x", kind: Voltage } :: [2, 13, 20, 38, 41]
+  - DeviceKey { device: "adm127x", kind: Temperature } :: [0, 11, 18, 35, 38]
+  - DeviceKey { device: "adm127x", kind: Current } :: [1, 12, 19, 36, 39]
+  - DeviceKey { device: "adm127x", kind: Voltage } :: [2, 13, 20, 37, 40]
   - DeviceKey { device: "bmr491", kind: Temperature } :: [32]
-  - DeviceKey { device: "bmr491", kind: Power } :: [33]
-  - DeviceKey { device: "bmr491", kind: Current } :: [34]
-  - DeviceKey { device: "bmr491", kind: Voltage } :: [35]
-  - DeviceKey { device: "isl68224", kind: Temperature } :: [47, 48]
-  - DeviceKey { device: "isl68224", kind: Current } :: [49, 50]
-  - DeviceKey { device: "isl68224", kind: Voltage } :: [51, 52]
-  - DeviceKey { device: "ltc4282", kind: Current } :: [53]
-  - DeviceKey { device: "ltc4282", kind: Voltage } :: [54]
-  - DeviceKey { device: "max31790", kind: Speed } :: [3, 4, 5, 6, 43, 44, 45, 46]
+  - DeviceKey { device: "bmr491", kind: Current } :: [33]
+  - DeviceKey { device: "bmr491", kind: Voltage } :: [34]
+  - DeviceKey { device: "isl68224", kind: Temperature } :: [46, 47]
+  - DeviceKey { device: "isl68224", kind: Current } :: [48, 49]
+  - DeviceKey { device: "isl68224", kind: Voltage } :: [50, 51]
+  - DeviceKey { device: "ltc4282", kind: Current } :: [52]
+  - DeviceKey { device: "ltc4282", kind: Voltage } :: [53]
+  - DeviceKey { device: "max31790", kind: Speed } :: [3, 4, 5, 6, 42, 43, 44, 45]
   - DeviceKey { device: "raa229618", kind: Temperature } :: [8, 26, 27]
   - DeviceKey { device: "raa229618", kind: Current } :: [9, 28, 29]
   - DeviceKey { device: "raa229618", kind: Voltage } :: [10, 30, 31]
-  - DeviceKey { device: "tmp117", kind: Temperature } :: [7, 17, 24, 42, 55, 56, 57]
-  - DeviceKey { device: "tmp451", kind: Temperature } :: [25, 64]
-  - DeviceKey { device: "tps546b24a", kind: Temperature } :: [14, 21, 58, 61, 65, 68, 71]
-  - DeviceKey { device: "tps546b24a", kind: Current } :: [15, 22, 59, 62, 66, 69, 72]
-  - DeviceKey { device: "tps546b24a", kind: Voltage } :: [16, 23, 60, 63, 67, 70, 73]
+  - DeviceKey { device: "tmp117", kind: Temperature } :: [7, 17, 24, 41, 54, 55, 56]
+  - DeviceKey { device: "tmp451", kind: Temperature } :: [25, 63]
+  - DeviceKey { device: "tps546b24a", kind: Temperature } :: [14, 21, 57, 60, 64, 67, 70]
+  - DeviceKey { device: "tps546b24a", kind: Current } :: [15, 22, 58, 61, 65, 68, 71]
+  - DeviceKey { device: "tps546b24a", kind: Voltage } :: [16, 23, 59, 62, 66, 69, 72]
 by_name:
   - DeviceNameKey { device: "adm127x", name: "V54_FAN0", kind: Temperature } :: [11]
   - DeviceNameKey { device: "adm127x", name: "V54_FAN0", kind: Current } :: [12]
@@ -31,35 +30,34 @@ by_name:
   - DeviceNameKey { device: "adm127x", name: "V54_FAN1", kind: Temperature } :: [0]
   - DeviceNameKey { device: "adm127x", name: "V54_FAN1", kind: Current } :: [1]
   - DeviceNameKey { device: "adm127x", name: "V54_FAN1", kind: Voltage } :: [2]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Temperature } :: [36]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Current } :: [37]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Voltage } :: [38]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Temperature } :: [39]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Current } :: [40]
-  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Voltage } :: [41]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Temperature } :: [35]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Current } :: [36]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN2", kind: Voltage } :: [37]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Temperature } :: [38]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Current } :: [39]
+  - DeviceNameKey { device: "adm127x", name: "V54_FAN3", kind: Voltage } :: [40]
   - DeviceNameKey { device: "adm127x", name: "V54_HSC", kind: Temperature } :: [18]
   - DeviceNameKey { device: "adm127x", name: "V54_HSC", kind: Current } :: [19]
   - DeviceNameKey { device: "adm127x", name: "V54_HSC", kind: Voltage } :: [20]
   - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Temperature } :: [32]
-  - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Power } :: [33]
-  - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Current } :: [34]
-  - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Voltage } :: [35]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Temperature } :: [47]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Current } :: [49]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Voltage } :: [51]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Temperature } :: [48]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Current } :: [50]
-  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Voltage } :: [52]
-  - DeviceNameKey { device: "ltc4282", name: "V12P0_FRONT_IO", kind: Current } :: [53]
-  - DeviceNameKey { device: "ltc4282", name: "V12P0_FRONT_IO", kind: Voltage } :: [54]
+  - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Current } :: [33]
+  - DeviceNameKey { device: "bmr491", name: "V12P0_SYS", kind: Voltage } :: [34]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Temperature } :: [46]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Current } :: [48]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDD", kind: Voltage } :: [50]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Temperature } :: [47]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Current } :: [49]
+  - DeviceNameKey { device: "isl68224", name: "V1P8_TF2_VDDA", kind: Voltage } :: [51]
+  - DeviceNameKey { device: "ltc4282", name: "V12P0_FRONT_IO", kind: Current } :: [52]
+  - DeviceNameKey { device: "ltc4282", name: "V12P0_FRONT_IO", kind: Voltage } :: [53]
   - DeviceNameKey { device: "max31790", name: "ENE_fan0", kind: Speed } :: [4]
   - DeviceNameKey { device: "max31790", name: "ESE_fan0", kind: Speed } :: [3]
   - DeviceNameKey { device: "max31790", name: "NE_fan1", kind: Speed } :: [6]
-  - DeviceNameKey { device: "max31790", name: "NW_fan2", kind: Speed } :: [44]
+  - DeviceNameKey { device: "max31790", name: "NW_fan2", kind: Speed } :: [43]
   - DeviceNameKey { device: "max31790", name: "SE_fan1", kind: Speed } :: [5]
-  - DeviceNameKey { device: "max31790", name: "SW_fan2", kind: Speed } :: [43]
-  - DeviceNameKey { device: "max31790", name: "WNW_fan3", kind: Speed } :: [46]
-  - DeviceNameKey { device: "max31790", name: "WSW_fan3", kind: Speed } :: [45]
+  - DeviceNameKey { device: "max31790", name: "SW_fan2", kind: Speed } :: [42]
+  - DeviceNameKey { device: "max31790", name: "WNW_fan3", kind: Speed } :: [45]
+  - DeviceNameKey { device: "max31790", name: "WSW_fan3", kind: Speed } :: [44]
   - DeviceNameKey { device: "raa229618", name: "V0P8_TF2_VDD_CORE", kind: Temperature } :: [8]
   - DeviceNameKey { device: "raa229618", name: "V0P8_TF2_VDD_CORE", kind: Current } :: [9]
   - DeviceNameKey { device: "raa229618", name: "V0P8_TF2_VDD_CORE", kind: Voltage } :: [10]
@@ -72,37 +70,37 @@ by_name:
   - DeviceNameKey { device: "tmp117", name: "NNE", kind: Temperature } :: [7]
   - DeviceNameKey { device: "tmp117", name: "NNW", kind: Temperature } :: [24]
   - DeviceNameKey { device: "tmp117", name: "Northeast", kind: Temperature } :: [17]
-  - DeviceNameKey { device: "tmp117", name: "Northwest", kind: Temperature } :: [42]
-  - DeviceNameKey { device: "tmp117", name: "South", kind: Temperature } :: [55]
-  - DeviceNameKey { device: "tmp117", name: "Southeast", kind: Temperature } :: [56]
-  - DeviceNameKey { device: "tmp117", name: "Southwest", kind: Temperature } :: [57]
+  - DeviceNameKey { device: "tmp117", name: "Northwest", kind: Temperature } :: [41]
+  - DeviceNameKey { device: "tmp117", name: "South", kind: Temperature } :: [54]
+  - DeviceNameKey { device: "tmp117", name: "Southeast", kind: Temperature } :: [55]
+  - DeviceNameKey { device: "tmp117", name: "Southwest", kind: Temperature } :: [56]
   - DeviceNameKey { device: "tmp451", name: "tf2", kind: Temperature } :: [25]
-  - DeviceNameKey { device: "tmp451", name: "vsc7448", kind: Temperature } :: [64]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Temperature } :: [58]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Current } :: [59]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Voltage } :: [60]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Temperature } :: [61]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Current } :: [62]
-  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Voltage } :: [63]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Temperature } :: [68]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Current } :: [69]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Voltage } :: [70]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Temperature } :: [71]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Current } :: [72]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Voltage } :: [73]
+  - DeviceNameKey { device: "tmp451", name: "vsc7448", kind: Temperature } :: [63]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Temperature } :: [57]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Current } :: [58]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P0_MGMT", kind: Voltage } :: [59]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Temperature } :: [60]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Current } :: [61]
+  - DeviceNameKey { device: "tps546b24a", name: "V1P8_SYS", kind: Voltage } :: [62]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Temperature } :: [67]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Current } :: [68]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP0_A0", kind: Voltage } :: [69]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Temperature } :: [70]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Current } :: [71]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_QSFP1_A0", kind: Voltage } :: [72]
   - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS", kind: Temperature } :: [14]
   - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS", kind: Current } :: [15]
   - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS", kind: Voltage } :: [16]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Temperature } :: [65]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Current } :: [66]
-  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Voltage } :: [67]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Temperature } :: [64]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Current } :: [65]
+  - DeviceNameKey { device: "tps546b24a", name: "V3P3_SYS_A2", kind: Voltage } :: [66]
   - DeviceNameKey { device: "tps546b24a", name: "V5P0_SYS", kind: Temperature } :: [21]
   - DeviceNameKey { device: "tps546b24a", name: "V5P0_SYS", kind: Current } :: [22]
   - DeviceNameKey { device: "tps546b24a", name: "V5P0_SYS", kind: Voltage } :: [23]
 by_refdes:
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Temperature } :: [39]
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Current } :: [40]
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Voltage } :: [41]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Temperature } :: [38]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Current } :: [39]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U10"), kind: Voltage } :: [40]
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U2"), kind: Temperature } :: [18]
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U2"), kind: Current } :: [19]
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U2"), kind: Voltage } :: [20]
@@ -112,56 +110,55 @@ by_refdes:
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U6"), kind: Temperature } :: [0]
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U6"), kind: Current } :: [1]
   - DeviceRefdesKey { device: "adm127x", refdes: Component("U6"), kind: Voltage } :: [2]
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Temperature } :: [36]
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Current } :: [37]
-  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Voltage } :: [38]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Temperature } :: [35]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Current } :: [36]
+  - DeviceRefdesKey { device: "adm127x", refdes: Component("U8"), kind: Voltage } :: [37]
   - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Temperature } :: [32]
-  - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Power } :: [33]
-  - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Current } :: [34]
-  - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Voltage } :: [35]
-  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Temperature } :: [47, 48]
-  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Current } :: [49, 50]
-  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Voltage } :: [51, 52]
-  - DeviceRefdesKey { device: "ltc4282", refdes: Component("U647"), kind: Current } :: [53]
-  - DeviceRefdesKey { device: "ltc4282", refdes: Component("U647"), kind: Voltage } :: [54]
+  - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Current } :: [33]
+  - DeviceRefdesKey { device: "bmr491", refdes: Component("U12"), kind: Voltage } :: [34]
+  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Temperature } :: [46, 47]
+  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Current } :: [48, 49]
+  - DeviceRefdesKey { device: "isl68224", refdes: Component("U33"), kind: Voltage } :: [50, 51]
+  - DeviceRefdesKey { device: "ltc4282", refdes: Component("U647"), kind: Current } :: [52]
+  - DeviceRefdesKey { device: "ltc4282", refdes: Component("U647"), kind: Voltage } :: [53]
   - DeviceRefdesKey { device: "max31790", refdes: Component("U66"), kind: Speed } :: [3, 4, 5, 6]
-  - DeviceRefdesKey { device: "max31790", refdes: Component("U78"), kind: Speed } :: [43, 44, 45, 46]
+  - DeviceRefdesKey { device: "max31790", refdes: Component("U78"), kind: Speed } :: [42, 43, 44, 45]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U31"), kind: Temperature } :: [8]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U31"), kind: Current } :: [9]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U31"), kind: Voltage } :: [10]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U32"), kind: Temperature } :: [26, 27]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U32"), kind: Current } :: [28, 29]
   - DeviceRefdesKey { device: "raa229618", refdes: Component("U32"), kind: Voltage } :: [30, 31]
-  - DeviceRefdesKey { device: "tmp117", refdes: Component("J67"), kind: Temperature } :: [42]
+  - DeviceRefdesKey { device: "tmp117", refdes: Component("J67"), kind: Temperature } :: [41]
   - DeviceRefdesKey { device: "tmp117", refdes: Component("J68"), kind: Temperature } :: [24]
   - DeviceRefdesKey { device: "tmp117", refdes: Component("J69"), kind: Temperature } :: [7]
   - DeviceRefdesKey { device: "tmp117", refdes: Component("J70"), kind: Temperature } :: [17]
-  - DeviceRefdesKey { device: "tmp117", refdes: Component("J71"), kind: Temperature } :: [55]
-  - DeviceRefdesKey { device: "tmp117", refdes: Component("J72"), kind: Temperature } :: [57]
-  - DeviceRefdesKey { device: "tmp117", refdes: Component("J73"), kind: Temperature } :: [56]
+  - DeviceRefdesKey { device: "tmp117", refdes: Component("J71"), kind: Temperature } :: [54]
+  - DeviceRefdesKey { device: "tmp117", refdes: Component("J72"), kind: Temperature } :: [56]
+  - DeviceRefdesKey { device: "tmp117", refdes: Component("J73"), kind: Temperature } :: [55]
   - DeviceRefdesKey { device: "tmp451", refdes: Component("U64"), kind: Temperature } :: [25]
-  - DeviceRefdesKey { device: "tmp451", refdes: Component("U65"), kind: Temperature } :: [64]
+  - DeviceRefdesKey { device: "tmp451", refdes: Component("U65"), kind: Temperature } :: [63]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U18"), kind: Temperature } :: [21]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U18"), kind: Current } :: [22]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U18"), kind: Voltage } :: [23]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U19"), kind: Temperature } :: [14]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U19"), kind: Current } :: [15]
   - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U19"), kind: Voltage } :: [16]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Temperature } :: [61]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Current } :: [62]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Voltage } :: [63]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Temperature } :: [58]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Current } :: [59]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Voltage } :: [60]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Temperature } :: [68]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Current } :: [69]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Voltage } :: [70]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Temperature } :: [71]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Current } :: [72]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Voltage } :: [73]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Temperature } :: [65]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Current } :: [66]
-  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Voltage } :: [67]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Temperature } :: [60]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Current } :: [61]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U20"), kind: Voltage } :: [62]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Temperature } :: [57]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Current } :: [58]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Component("U21"), kind: Voltage } :: [59]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Temperature } :: [67]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Current } :: [68]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U15"]), kind: Voltage } :: [69]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Temperature } :: [70]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Current } :: [71]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U18"]), kind: Voltage } :: [72]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Temperature } :: [64]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Current } :: [65]
+  - DeviceRefdesKey { device: "tps546b24a", refdes: Path(["J61", "U7"]), kind: Voltage } :: [66]
 by_id:
   - DeviceSensor { refdes: Some(Component("U6")), name: Some("V54_FAN1"), kind: Temperature, id: 0 }
   - DeviceSensor { refdes: Some(Component("U6")), name: Some("V54_FAN1"), kind: Current, id: 1 }
@@ -196,47 +193,46 @@ by_id:
   - DeviceSensor { refdes: Some(Component("U32")), name: Some("V0P9_TF2_VDDT"), kind: Voltage, id: 30 }
   - DeviceSensor { refdes: Some(Component("U32")), name: Some("V1P5_TF2_VDDA"), kind: Voltage, id: 31 }
   - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Temperature, id: 32 }
-  - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Power, id: 33 }
-  - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Current, id: 34 }
-  - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Voltage, id: 35 }
-  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Temperature, id: 36 }
-  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Current, id: 37 }
-  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Voltage, id: 38 }
-  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Temperature, id: 39 }
-  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Current, id: 40 }
-  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Voltage, id: 41 }
-  - DeviceSensor { refdes: Some(Component("J67")), name: Some("Northwest"), kind: Temperature, id: 42 }
-  - DeviceSensor { refdes: Some(Component("U78")), name: Some("SW_fan2"), kind: Speed, id: 43 }
-  - DeviceSensor { refdes: Some(Component("U78")), name: Some("NW_fan2"), kind: Speed, id: 44 }
-  - DeviceSensor { refdes: Some(Component("U78")), name: Some("WSW_fan3"), kind: Speed, id: 45 }
-  - DeviceSensor { refdes: Some(Component("U78")), name: Some("WNW_fan3"), kind: Speed, id: 46 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Temperature, id: 47 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Temperature, id: 48 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Current, id: 49 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Current, id: 50 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Voltage, id: 51 }
-  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Voltage, id: 52 }
-  - DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Current, id: 53 }
-  - DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Voltage, id: 54 }
-  - DeviceSensor { refdes: Some(Component("J71")), name: Some("South"), kind: Temperature, id: 55 }
-  - DeviceSensor { refdes: Some(Component("J73")), name: Some("Southeast"), kind: Temperature, id: 56 }
-  - DeviceSensor { refdes: Some(Component("J72")), name: Some("Southwest"), kind: Temperature, id: 57 }
-  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Temperature, id: 58 }
-  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Current, id: 59 }
-  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Voltage, id: 60 }
-  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Temperature, id: 61 }
-  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Current, id: 62 }
-  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Voltage, id: 63 }
-  - DeviceSensor { refdes: Some(Component("U65")), name: Some("vsc7448"), kind: Temperature, id: 64 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Temperature, id: 65 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Current, id: 66 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Voltage, id: 67 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Temperature, id: 68 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Current, id: 69 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Voltage, id: 70 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Temperature, id: 71 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Current, id: 72 }
-  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Voltage, id: 73 }
+  - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Current, id: 33 }
+  - DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Voltage, id: 34 }
+  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Temperature, id: 35 }
+  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Current, id: 36 }
+  - DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Voltage, id: 37 }
+  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Temperature, id: 38 }
+  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Current, id: 39 }
+  - DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Voltage, id: 40 }
+  - DeviceSensor { refdes: Some(Component("J67")), name: Some("Northwest"), kind: Temperature, id: 41 }
+  - DeviceSensor { refdes: Some(Component("U78")), name: Some("SW_fan2"), kind: Speed, id: 42 }
+  - DeviceSensor { refdes: Some(Component("U78")), name: Some("NW_fan2"), kind: Speed, id: 43 }
+  - DeviceSensor { refdes: Some(Component("U78")), name: Some("WSW_fan3"), kind: Speed, id: 44 }
+  - DeviceSensor { refdes: Some(Component("U78")), name: Some("WNW_fan3"), kind: Speed, id: 45 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Temperature, id: 46 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Temperature, id: 47 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Current, id: 48 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Current, id: 49 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Voltage, id: 50 }
+  - DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Voltage, id: 51 }
+  - DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Current, id: 52 }
+  - DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Voltage, id: 53 }
+  - DeviceSensor { refdes: Some(Component("J71")), name: Some("South"), kind: Temperature, id: 54 }
+  - DeviceSensor { refdes: Some(Component("J73")), name: Some("Southeast"), kind: Temperature, id: 55 }
+  - DeviceSensor { refdes: Some(Component("J72")), name: Some("Southwest"), kind: Temperature, id: 56 }
+  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Temperature, id: 57 }
+  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Current, id: 58 }
+  - DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Voltage, id: 59 }
+  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Temperature, id: 60 }
+  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Current, id: 61 }
+  - DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Voltage, id: 62 }
+  - DeviceSensor { refdes: Some(Component("U65")), name: Some("vsc7448"), kind: Temperature, id: 63 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Temperature, id: 64 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Current, id: 65 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Voltage, id: 66 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Temperature, id: 67 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Current, id: 68 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Voltage, id: 69 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Temperature, id: 70 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Current, id: 71 }
+  - DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Voltage, id: 72 }
 device_sensors:
   - I2cDevice(0)
     - 0.0: DeviceSensor { refdes: Some(Component("U6")), name: Some("V54_FAN1"), kind: Temperature, id: 0 }
@@ -285,52 +281,51 @@ device_sensors:
     - 12.5: DeviceSensor { refdes: Some(Component("U32")), name: Some("V1P5_TF2_VDDA"), kind: Voltage, id: 31 }
   - I2cDevice(13)
     - 13.0: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Temperature, id: 32 }
-    - 13.1: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Power, id: 33 }
-    - 13.2: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Current, id: 34 }
-    - 13.3: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Voltage, id: 35 }
+    - 13.1: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Current, id: 33 }
+    - 13.2: DeviceSensor { refdes: Some(Component("U12")), name: Some("V12P0_SYS"), kind: Voltage, id: 34 }
   - I2cDevice(14)
-    - 14.0: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Temperature, id: 36 }
-    - 14.1: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Current, id: 37 }
-    - 14.2: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Voltage, id: 38 }
+    - 14.0: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Temperature, id: 35 }
+    - 14.1: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Current, id: 36 }
+    - 14.2: DeviceSensor { refdes: Some(Component("U8")), name: Some("V54_FAN2"), kind: Voltage, id: 37 }
   - I2cDevice(15)
-    - 15.0: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Temperature, id: 39 }
-    - 15.1: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Current, id: 40 }
-    - 15.2: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Voltage, id: 41 }
+    - 15.0: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Temperature, id: 38 }
+    - 15.1: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Current, id: 39 }
+    - 15.2: DeviceSensor { refdes: Some(Component("U10")), name: Some("V54_FAN3"), kind: Voltage, id: 40 }
   - I2cDevice(16)
-    - 16.0: DeviceSensor { refdes: Some(Component("J67")), name: Some("Northwest"), kind: Temperature, id: 42 }
+    - 16.0: DeviceSensor { refdes: Some(Component("J67")), name: Some("Northwest"), kind: Temperature, id: 41 }
   - I2cDevice(17)
-    - 17.0: DeviceSensor { refdes: Some(Component("U78")), name: Some("SW_fan2"), kind: Speed, id: 43 }
-    - 17.1: DeviceSensor { refdes: Some(Component("U78")), name: Some("NW_fan2"), kind: Speed, id: 44 }
-    - 17.2: DeviceSensor { refdes: Some(Component("U78")), name: Some("WSW_fan3"), kind: Speed, id: 45 }
-    - 17.3: DeviceSensor { refdes: Some(Component("U78")), name: Some("WNW_fan3"), kind: Speed, id: 46 }
+    - 17.0: DeviceSensor { refdes: Some(Component("U78")), name: Some("SW_fan2"), kind: Speed, id: 42 }
+    - 17.1: DeviceSensor { refdes: Some(Component("U78")), name: Some("NW_fan2"), kind: Speed, id: 43 }
+    - 17.2: DeviceSensor { refdes: Some(Component("U78")), name: Some("WSW_fan3"), kind: Speed, id: 44 }
+    - 17.3: DeviceSensor { refdes: Some(Component("U78")), name: Some("WNW_fan3"), kind: Speed, id: 45 }
   - I2cDevice(18)
   - I2cDevice(19)
-    - 19.0: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Temperature, id: 47 }
-    - 19.1: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Temperature, id: 48 }
-    - 19.2: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Current, id: 49 }
-    - 19.3: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Current, id: 50 }
-    - 19.4: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Voltage, id: 51 }
-    - 19.5: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Voltage, id: 52 }
+    - 19.0: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Temperature, id: 46 }
+    - 19.1: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Temperature, id: 47 }
+    - 19.2: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Current, id: 48 }
+    - 19.3: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Current, id: 49 }
+    - 19.4: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDD"), kind: Voltage, id: 50 }
+    - 19.5: DeviceSensor { refdes: Some(Component("U33")), name: Some("V1P8_TF2_VDDA"), kind: Voltage, id: 51 }
   - I2cDevice(20)
-    - 20.0: DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Current, id: 53 }
-    - 20.1: DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Voltage, id: 54 }
+    - 20.0: DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Current, id: 52 }
+    - 20.1: DeviceSensor { refdes: Some(Component("U647")), name: Some("V12P0_FRONT_IO"), kind: Voltage, id: 53 }
   - I2cDevice(21)
   - I2cDevice(22)
-    - 22.0: DeviceSensor { refdes: Some(Component("J71")), name: Some("South"), kind: Temperature, id: 55 }
+    - 22.0: DeviceSensor { refdes: Some(Component("J71")), name: Some("South"), kind: Temperature, id: 54 }
   - I2cDevice(23)
-    - 23.0: DeviceSensor { refdes: Some(Component("J73")), name: Some("Southeast"), kind: Temperature, id: 56 }
+    - 23.0: DeviceSensor { refdes: Some(Component("J73")), name: Some("Southeast"), kind: Temperature, id: 55 }
   - I2cDevice(24)
-    - 24.0: DeviceSensor { refdes: Some(Component("J72")), name: Some("Southwest"), kind: Temperature, id: 57 }
+    - 24.0: DeviceSensor { refdes: Some(Component("J72")), name: Some("Southwest"), kind: Temperature, id: 56 }
   - I2cDevice(25)
-    - 25.0: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Temperature, id: 58 }
-    - 25.1: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Current, id: 59 }
-    - 25.2: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Voltage, id: 60 }
+    - 25.0: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Temperature, id: 57 }
+    - 25.1: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Current, id: 58 }
+    - 25.2: DeviceSensor { refdes: Some(Component("U21")), name: Some("V1P0_MGMT"), kind: Voltage, id: 59 }
   - I2cDevice(26)
-    - 26.0: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Temperature, id: 61 }
-    - 26.1: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Current, id: 62 }
-    - 26.2: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Voltage, id: 63 }
+    - 26.0: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Temperature, id: 60 }
+    - 26.1: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Current, id: 61 }
+    - 26.2: DeviceSensor { refdes: Some(Component("U20")), name: Some("V1P8_SYS"), kind: Voltage, id: 62 }
   - I2cDevice(27)
-    - 27.0: DeviceSensor { refdes: Some(Component("U65")), name: Some("vsc7448"), kind: Temperature, id: 64 }
+    - 27.0: DeviceSensor { refdes: Some(Component("U65")), name: Some("vsc7448"), kind: Temperature, id: 63 }
   - I2cDevice(28)
   - I2cDevice(29)
   - I2cDevice(30)
@@ -341,15 +336,15 @@ device_sensors:
   - I2cDevice(35)
   - I2cDevice(36)
   - I2cDevice(37)
-    - 37.0: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Temperature, id: 65 }
-    - 37.1: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Current, id: 66 }
-    - 37.2: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Voltage, id: 67 }
+    - 37.0: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Temperature, id: 64 }
+    - 37.1: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Current, id: 65 }
+    - 37.2: DeviceSensor { refdes: Some(Path(["J61", "U7"])), name: Some("V3P3_SYS_A2"), kind: Voltage, id: 66 }
   - I2cDevice(38)
-    - 38.0: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Temperature, id: 68 }
-    - 38.1: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Current, id: 69 }
-    - 38.2: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Voltage, id: 70 }
+    - 38.0: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Temperature, id: 67 }
+    - 38.1: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Current, id: 68 }
+    - 38.2: DeviceSensor { refdes: Some(Path(["J61", "U15"])), name: Some("V3P3_QSFP0_A0"), kind: Voltage, id: 69 }
   - I2cDevice(39)
-    - 39.0: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Temperature, id: 71 }
-    - 39.1: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Current, id: 72 }
-    - 39.2: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Voltage, id: 73 }
-total_sensors: 74
+    - 39.0: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Temperature, id: 70 }
+    - 39.1: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Current, id: 71 }
+    - 39.2: DeviceSensor { refdes: Some(Path(["J61", "U18"])), name: Some("V3P3_QSFP1_A0"), kind: Voltage, id: 72 }
+total_sensors: 73
