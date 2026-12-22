@@ -317,8 +317,6 @@ pub fn dump_task_region(
         return Err(DumpAgentError::UnalignedSegmentLength);
     }
 
-    let area = dump_task_setup(base, DumpTaskContents::TaskRegion)?;
-
     // We don't trust the caller; it may request to dump a region that isn't
     // owned by this particular task!  To check this, we iterate over all of the
     // valid dump regions and confirm that our desired region is within one of
@@ -384,6 +382,9 @@ pub fn dump_task_region(
     if !okay {
         return Err(DumpAgentError::BadSegmentAdd);
     }
+
+    // Only claim a dump area once the request is known to be valid.
+    let area = dump_task_setup(base, DumpTaskContents::TaskRegion)?;
 
     // SAFETY: we have configured memory so that humpty should only read
     // headers which are properly initialized and readable by this task, and
