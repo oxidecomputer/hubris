@@ -10,18 +10,11 @@ use ringbuf::{ringbuf, ringbuf_entry};
 use task_jefe_api::DumpAgentError;
 use userlib::{TaskDumpRegion, UnwrapLite, kipc};
 
-#[cfg(all(
-    armv8m,
-    not(any(
-        target_board = "lpcxpresso55s69",
-        target_board = "rot-carrier-1",
-        target_board = "rot-carrier-2",
-    ))
+#[cfg(any(
+    target_board = "oxide-rot-1",
+    target_board = "oxide-rot-1-selfsigned",
 ))]
-compile_error!(
-    "Cannot enable `dump` feature on LPC55, \
-     except on specially designated boards"
-);
+compile_error!("Cannot enable `dump` feature on Oxide RoT boards");
 
 #[derive(Debug, Copy, Clone, PartialEq)]
 enum Trace {
