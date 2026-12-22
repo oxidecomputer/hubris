@@ -89,6 +89,7 @@ fn process_config() -> Result<Generated> {
                 write: false,
                 execute: false,
                 special_role: None,
+                no_dump: false,
             },
         },
     );
@@ -491,6 +492,9 @@ fn fmt_region(region: &RegionConfig) -> TokenStream {
             SpecialRole::Device => quote::quote! { DEVICE },
             SpecialRole::Dma => quote::quote! { DMA },
         });
+    }
+    if attributes.no_dump {
+        atts.push(quote::quote! { NO_DUMP });
     }
 
     // Accumulate region attributes as a union (starting from empty)

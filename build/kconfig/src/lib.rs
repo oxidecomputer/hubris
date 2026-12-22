@@ -152,6 +152,8 @@ pub struct RegionAttributes {
     /// Special role assigned to this region, if any. This controls cache
     /// behavior, among other things.
     pub special_role: Option<SpecialRole>,
+    /// Region is always excluded from dumps.
+    pub no_dump: bool,
 }
 
 #[derive(Copy, Clone, Debug, Serialize, Deserialize)]

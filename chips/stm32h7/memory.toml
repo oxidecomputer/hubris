@@ -76,3 +76,9 @@ read = true
 write = true
 execute = false
 dma = true
+
+# Programming bank2 uses ordinary stores, so it MUST be marked as `write`, but
+# we don't consider this "task state", and it is somewhat silly to try and dump
+# 1MiB of flash data (which probably won't fit in our dump region anyway).
+# So: we exclude it from dump areas entirely.
+no-dump = true
