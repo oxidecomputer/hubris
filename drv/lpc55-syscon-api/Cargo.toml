@@ -12,7 +12,6 @@ zerocopy = { workspace = true }
 zerocopy-derive = { workspace = true }
 
 [build-dependencies]
-build-util = { path = "../../build/util" }
 idol = { workspace = true }
 
 # This section is here to discourage RLS/rust-analyzer from doing test builds,

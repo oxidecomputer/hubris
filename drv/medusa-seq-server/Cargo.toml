@@ -29,7 +29,6 @@ stay-in-a2 = []
 no-ipc-counters = ["idol/no-counters"]
 
 [build-dependencies]
-build-util = { path = "../../build/util" }
 build-i2c = { path = "../../build/i2c" }
 idol = { workspace = true }
 

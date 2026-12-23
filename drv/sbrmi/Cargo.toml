@@ -17,7 +17,6 @@ userlib = { path = "../../sys/userlib" }
 ringbuf = { path = "../../lib/ringbuf" }
 
 [build-dependencies]
-build-util = { path = "../../build/util" }
 build-i2c = { path = "../../build/i2c" }
 idol = { workspace = true }
 

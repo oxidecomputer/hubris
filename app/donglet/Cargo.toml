@@ -15,9 +15,6 @@ stm32g0 = { workspace = true, features = ["rt"] }
 
 kern = { path = "../../sys/kern", default-features = false }
 
-[build-dependencies]
-build-util = {path = "../../build/util"}
-
 # this lets you use `cargo fix`!
 [[bin]]
 name = "app-donglet"

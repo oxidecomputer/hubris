@@ -13,9 +13,6 @@ stm32g0 = { workspace = true, features = ["rt", "stm32g030"] }
 
 kern = { path = "../../sys/kern", features = ["nano"] }
 
-[build-dependencies]
-build-util = {path = "../../build/util"}
-
 # this lets you use `cargo fix`!
 [[bin]]
 name = "oxcon2023g0"

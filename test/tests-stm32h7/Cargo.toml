@@ -15,9 +15,6 @@ stm32h7 = { workspace = true, features = ["rt"] }
 
 kern = { path = "../../sys/kern" }
 
-[build-dependencies]
-build-util = { path = "../../build/util" }
-
 # this lets you use `cargo fix`!
 [[bin]]
 name = "tests-stm32h7"

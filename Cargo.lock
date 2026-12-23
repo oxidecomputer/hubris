@@ -158,7 +158,6 @@ dependencies = [
 name = "app-donglet"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m-rt",
  "kern",
  "stm32g0",
@@ -1086,7 +1085,6 @@ dependencies = [
 name = "demo-stm32g0-nucleo"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m-rt",
  "kern",
  "stm32g0",
@@ -1949,7 +1947,6 @@ dependencies = [
 name = "drv-lpc55-syscon-api"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "counters",
  "idol",
  "num-traits",
@@ -2057,7 +2054,6 @@ name = "drv-medusa-seq-server"
 version = "0.1.0"
 dependencies = [
  "build-i2c",
- "build-util",
  "drv-fpga-api",
  "drv-fpga-user-api",
  "drv-front-io-api",
@@ -2286,7 +2282,6 @@ name = "drv-sbrmi"
 version = "0.1.0"
 dependencies = [
  "build-i2c",
- "build-util",
  "drv-i2c-api",
  "drv-i2c-devices",
  "drv-sbrmi-api",
@@ -3302,7 +3297,6 @@ dependencies = [
 name = "gemini-bu"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m-rt",
  "drv-stm32h7-startup",
  "kern",
@@ -3369,7 +3363,6 @@ dependencies = [
 name = "gimletlet"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m-rt",
  "drv-stm32h7-startup",
  "kern",
@@ -4726,7 +4719,6 @@ checksum = "8e22443d1643a904602595ba1cd8f7d896afe56d26712531c5ff73a15b2fbf64"
 name = "oxcon2023g0"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -6845,7 +6837,6 @@ name = "task-sensor"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "build-util",
  "drv-i2c-api",
  "drv-i2c-devices",
  "hubpack",
@@ -7080,7 +7071,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-i2c",
- "build-util",
  "drv-i2c-api",
  "drv-i2c-devices",
  "hubpack",
@@ -7124,7 +7114,6 @@ version = "0.1.0"
 dependencies = [
  "anyhow",
  "build-i2c",
- "build-util",
  "drv-i2c-api",
  "drv-i2c-devices",
  "idol",
@@ -7227,7 +7216,6 @@ dependencies = [
 name = "test-idol-server"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "idol",
  "idol-runtime",
  "num-traits",
@@ -7346,7 +7334,6 @@ dependencies = [
 name = "tests-stm32g0"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m",
  "cortex-m-rt",
  "kern",
@@ -7357,7 +7344,6 @@ dependencies = [
 name = "tests-stm32h7"
 version = "0.1.0"
 dependencies = [
- "build-util",
  "cortex-m",
  "cortex-m-rt",
  "kern",

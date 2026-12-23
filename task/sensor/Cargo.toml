@@ -26,7 +26,6 @@ userlib = { path = "../../sys/userlib", features = ["panic-messages"] }
 anyhow = { workspace = true }
 idol = { workspace = true }
 
-build-util = { path = "../../build/util" }
 
 [features]
 h743 = ["task-sensor-api/h743"]
