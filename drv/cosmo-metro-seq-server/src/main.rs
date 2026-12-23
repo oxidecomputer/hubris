@@ -912,6 +912,13 @@ impl ServerImpl {
             action = InternalAction::None;
         }
 
+        if ifr.nicmapo {
+            self.seq.ifr.modify(|h| h.set_nicmapo(true));
+            ringbuf_entry!(Trace::NicMapoInterrupt);
+            action = InternalAction::NicMapo;
+            // TODO(eliza): ereport!!!
+        }
+
         if ifr.amd_pwrok_fedge || ifr.amd_rstn_fedge {
             let rstn = self.seq.amd_reset_fedges.counts();
             let pwrokn = self.seq.amd_pwrok_fedges.counts();
@@ -929,13 +936,6 @@ impl ServerImpl {
             });
             action = InternalAction::Reset;
             // TODO probably want an ereport here too!
-        }
-
-        if ifr.nicmapo {
-            self.seq.ifr.modify(|h| h.set_nicmapo(true));
-            ringbuf_entry!(Trace::NicMapoInterrupt);
-            action = InternalAction::NicMapo;
-            // TODO(eliza): ereport!!!
         }
 
         if ifr.thermtrip {
@@ -972,7 +972,17 @@ impl ServerImpl {
         }
         // Fan Fault is unconnected
 
+        // `A0Thermtrip` and `A0Reset` are terminal: only an explicit transition
+        // to A2 leaves them. Flags may still be latched after the read that took
+        // us there (powering the CPU off is itself a falling edge on PWROK and
+        // RESET_L), and those must not change our state again.
+        let cpu_running =
+            matches!(self.state, PowerState::A0 | PowerState::A0PlusHP);
+
         match action {
+            InternalAction::Reset | InternalAction::NicMapo if !cpu_running => {
+                // We have already left A0, so there is nothing to do.
+            }
             InternalAction::Reset => {
                 // host_sp_comms will be notified of this change and will
                 // call back into this task to reboot the system (going to
