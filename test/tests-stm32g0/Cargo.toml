@@ -14,9 +14,6 @@ stm32g0 = { workspace = true }
 
 kern = { path = "../../sys/kern" }
 
-[build-dependencies]
-build-util = { path = "../../build/util" }
-
 # this lets you use `cargo fix`!
 [[bin]]
 name = "tests-stm32g0"

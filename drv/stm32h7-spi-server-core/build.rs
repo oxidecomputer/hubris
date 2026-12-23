@@ -10,8 +10,6 @@ use std::collections::BTreeMap;
 use std::io::Write;
 
 fn main() -> Result<()> {
-    build_util::expose_target_board();
-
     let full_task_config = build_util::task_full_config_toml()?;
     let spi = check_uses_and_interrupts(
         &full_task_config.uses,

@@ -25,7 +25,6 @@ anyhow = { workspace = true }
 idol = { workspace = true }
 
 build-i2c = { path = "../../build/i2c" }
-build-util = { path = "../../build/util" }
 
 [features]
 h743 = ["build-i2c/h743"]

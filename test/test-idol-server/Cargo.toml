@@ -15,7 +15,6 @@ test-idol-api = { path = "../test-idol-api" }
 userlib = { path = "../../sys/userlib" }
 
 [build-dependencies]
-build-util = { path = "../../build/util" }
 idol = { workspace = true }
 
 # This section is here to discourage RLS/rust-analyzer from doing test builds,
