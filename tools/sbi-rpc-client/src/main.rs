@@ -9,12 +9,12 @@ use std::{fmt::Debug, net::SocketAddr, path::PathBuf, time::Duration};
 
 use anyhow::{Context, Result, anyhow, bail};
 use clap::{Parser, Subcommand};
-use nprpc::{
-    ClientError, ClientIoError, Response, autobuffer, compose_interfaces,
-    wire::WireError,
-};
-use nprpc_udp::UdpClient;
 use serde::Deserialize;
+use temperance::{
+    ClientError, ClientIoError, Response, autobuffer, compose_interfaces,
+    io::client::VersionSelect, wire::WireError,
+};
+use temperance_udp::UdpClient;
 
 use task_sbi_rpc_api::{
     SbRmiCallWriteReadRequest, SbTsiWriteRequest, sp3_raw_sb_rmi::Client as _,
@@ -272,8 +272,11 @@ fn main() -> Result<()> {
 
 /// Connects to the server at `target`.
 fn connect(target: SocketAddr, timeout_ms: u64) -> Result<MyClient> {
-    let client = UdpClient::connect(target, ApiBufs::new())
+    let mut client = UdpClient::connect(target, ApiBufs::new())
         .with_context(|| format!("connecting to {target}"))?;
+    // Also talk to SPs running firmware from before temperance's wire version 2
+    // (`nprpc`), which use the older method keys.
+    client.set_version_select(VersionSelect::Auto);
     client
         .set_timeout(Some(Duration::from_millis(timeout_ms)))
         .context("setting read timeout")?;
