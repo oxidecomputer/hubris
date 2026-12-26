@@ -18,6 +18,8 @@ use crate::descs::{
     TaskFlags,
 };
 use crate::err::UserError;
+#[cfg(feature = "ptime")]
+use crate::ptime::Duration;
 use crate::startup::HUBRIS_FAULT_NOTIFICATION;
 use crate::time::Timestamp;
 use crate::umem::USlice;
@@ -47,6 +49,14 @@ pub struct Task {
     /// Notification status.
     notifications: u32,
 
+    /// Time active in this task
+    ///
+    /// Accumulates across task restarts. See [`crate::ptime`].
+    ///
+    /// Currently only readable with humility and a task dump.
+    #[cfg(feature = "ptime")]
+    active: Duration,
+
     /// Pointer to the ROM descriptor used to create this task, so it can be
     /// restarted.
     descriptor: &'static TaskDesc,
@@ -66,6 +76,8 @@ impl Task {
 
             descriptor,
 
+            #[cfg(feature = "ptime")]
+            active: Duration::ZERO,
             generation: 0,
             notifications: 0,
             save: <ArchImpl as Arch>::SavedState::default(),
@@ -392,6 +404,18 @@ impl Task {
         this: *mut Self,
     ) -> *mut <ArchImpl as Arch>::SavedState {
         unsafe { &raw mut (*this).save }
+    }
+
+    /// Account for the time spent in the current task. We assume that this is
+    /// called shortly after returning to the kernel in `self`'s task, so we
+    /// assign the time since the last switch to this task.
+    #[inline(always)]
+    pub(crate) fn account_active_time(&mut self) {
+        #[cfg(feature = "ptime")]
+        {
+            let elapsed = crate::ptime::take_elapsed();
+            self.active = self.active.wrapping_add(elapsed);
+        }
     }
 
     /// Performs the architecture-specific bookkeeping to activate `task` on

@@ -71,7 +71,10 @@ pub unsafe extern "C" fn syscall_entry(nr: u32, task: *mut Task) {
     // Safety: we're trusting the interrupt entry routine to pass us a valid
     // task pointer.
     let idx = unsafe {
-        let t = &*task;
+        let t = &mut *task;
+        // Charge any time since the last accounting to the task that was
+        // active before the syscall occurred.
+        t.account_active_time();
         usize::from(t.descriptor().index)
     };
 
@@ -111,6 +114,9 @@ pub unsafe extern "C" fn syscall_entry(nr: u32, task: *mut Task) {
             }
         }
     });
+
+    // Account for time spent sys-calling.
+    crate::ptime::account_kernel();
 
     crate::profiling::event_syscall_exit();
 }

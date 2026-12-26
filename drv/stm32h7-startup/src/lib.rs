@@ -368,6 +368,38 @@ pub fn system_init_custom(
 pub mod rolling_timer {
     use super::device;
 
+    /// Resets TIM5 and starts it as a 32-bit up-counter at 1MHz, from an
+    /// `apb1_mhz` input clock.
+    pub(crate) fn start_tim5(
+        rcc: &device::RCC,
+        tim5: &device::TIM5,
+        apb1_mhz: u16,
+    ) {
+        // Hand-build TIM5 as a 32-bit rolling timer at 1 MHz. Start by
+        // enabling TIM5 on APB1L in RCC and toggling reset
+        rcc.apb1lenr.modify(|_r, w| w.tim5en().enabled());
+        cortex_m::asm::dsb();
+
+        rcc.apb1lrstr.modify(|_r, w| w.tim5rst().set_bit());
+        rcc.apb1lrstr.modify(|_r, w| w.tim5rst().clear_bit());
+
+        // Now, configure it for an upcounting rolling mode
+        //
+        // Disable counter
+        tim5.cr1.modify(|_r, w| w.cen().disabled());
+        // Set auto-reload to u32::MAX
+        tim5.arr.write(|w| w.arr().bits(u32::MAX));
+        // Set counter to zero
+        tim5.cnt.modify(|_r, w| w.cnt().bits(0));
+        // Set prescaler to (FREQ / 1M) - 1, as the counter resets to 0
+        // AFTER counting this number.
+        tim5.psc.write(|w| w.psc().bits(apb1_mhz - 1));
+        // Generate update (latch the PSC and ARR values)
+        tim5.egr.write(|w| w.ug().set_bit());
+        // Start counting!
+        tim5.cr1.modify(|_r, w| w.cen().enabled());
+    }
+
     /// A 32-bit rolling hardware timer, ticking at 1MHz.
     pub struct RollingTimer<'a> {
         tim: &'a device::TIM5,
@@ -392,30 +424,7 @@ pub mod rolling_timer {
         /// clock, which is used as an input to TIM5, and will be used to
         /// pre-scale this input down to a tick rate of 1MHz.
         pub fn new_tim5(p: &'a device::Peripherals, apb1_mhz: u16) -> Self {
-            // Hand-build TIM5 as a 32-bit rolling timer at 1 MHz. Start by
-            // enabling TIM5 on APB1L in RCC and toggling reset
-            p.RCC.apb1lenr.modify(|_r, w| w.tim5en().enabled());
-            cortex_m::asm::dsb();
-
-            p.RCC.apb1lrstr.modify(|_r, w| w.tim5rst().set_bit());
-            p.RCC.apb1lrstr.modify(|_r, w| w.tim5rst().clear_bit());
-
-            // Now, configure it for an upcounting rolling mode
-            //
-            // Disable counter
-            p.TIM5.cr1.modify(|_r, w| w.cen().disabled());
-            // Set auto-reload to u32::MAX
-            p.TIM5.arr.write(|w| w.arr().bits(u32::MAX));
-            // Set counter to zero
-            p.TIM5.cnt.modify(|_r, w| w.cnt().bits(0));
-            // Set prescaler to (FREQ / 1M) - 1, as the counter resets to 0
-            // AFTER counting this number.
-            p.TIM5.psc.write(|w| w.psc().bits(apb1_mhz - 1));
-            // Generate update (latch the PSC and ARR values)
-            p.TIM5.egr.write(|w| w.ug().set_bit());
-            // Start counting!
-            p.TIM5.cr1.modify(|_r, w| w.cen().enabled());
-
+            start_tim5(&p.RCC, &p.TIM5, apb1_mhz);
             Self { tim: &p.TIM5 }
         }
 
@@ -460,4 +469,111 @@ pub mod rolling_timer {
             }
         }
     }
+}
+
+/// TIM5 as the kernel's precision timer, for per-task CPU time accounting.
+///
+/// See [`hubris_ptime`].
+pub mod ptime {
+    use super::device;
+    use core::sync::atomic::{AtomicU32, Ordering, compiler_fence};
+
+    /// Starts TIM5 counting at 1MHz, and returns it as a precision timer for
+    /// `kern::startup::start_kernel_with_ptime`.
+    ///
+    /// `apb1_mhz` is the TIM5 input clock (the APB1 timer clock) after clock
+    /// setup. Taking `tim5` by value ensures nothing else in this image
+    /// reconfigures it afterwards. TIM5 is frozen while the debugger halts
+    /// the core, as the kernel tick is, so halts aren't charged to any task
+    /// and can't outlast the extension below.
+    ///
+    /// This should be called once, after clock setup and before starting the
+    /// kernel.
+    pub fn start_tim5(
+        rcc: &device::RCC,
+        dbgmcu: &device::DBGMCU,
+        tim5: device::TIM5,
+        apb1_mhz: u16,
+    ) -> &'static hubris_ptime::PTimeVTable {
+        dbgmcu.apb1lfz1.modify(|_, w| w.dbg_tim5().set_bit());
+        super::rolling_timer::start_tim5(rcc, &tim5, apb1_mhz);
+        &VTABLE
+    }
+
+    /// Obtain the tickrate. Currently hardcoded to 1MHz
+    fn tickrate() -> u32 {
+        1_000_000
+    }
+
+    fn counter() -> u32 {
+        // SAFETY: `start_tim5` took ownership of TIM5, and we only read its
+        // count register.
+        let tim5 = unsafe { &*device::TIM5::ptr() };
+        tim5.cnt.read().bits()
+    }
+
+    /// Perform timekeeping. This checks if we need to increment the period
+    /// counter, which counts the number of half-rollovers.
+    ///
+    /// Must run at least once per half wrap of the counter (~35 min at 1MHz).
+    /// We currently call it on every 1ms SysTick interrupt (which is fine).
+    fn timekeep() {
+        let counter = counter();
+        let period = PERIOD.load(Ordering::Relaxed);
+
+        // Does the parity match?
+        let parity = (period & 0b1) ^ (counter >> 31);
+        if parity != 0 {
+            PERIOD.store(period.wrapping_add(1), Ordering::Relaxed);
+        }
+    }
+
+    /// The current time, expressed as u64 counts at the [`tickrate()`]
+    /// frequency.
+    fn now() -> hubris_ptime::Instant {
+        // /!\ Load bearing ordering! /!\
+        //
+        // Read `PERIOD`, then read the counter.
+        //
+        // If `timekeep` were to run in between reading `period` and `counter`
+        // (it can't today, as the kernel doesn't preempt itself), the counter
+        // would have just crossed a half wrap that `PERIOD` doesn't count yet,
+        // which the parity check below handles correctly.
+        //
+        // If we instead read `counter` then `period`, we'd see the new `PERIOD`
+        // with the old counter, and jump ahead by a full wrap of the counter
+        // (which would be bad).
+        //
+        // The counter read is volatile but the `PERIOD` load isn't, so the
+        // compiler could otherwise move the counter read first. The fence stops
+        // that. Only `timekeep`, from an interrupt on this core, writes
+        // `PERIOD`, so no hardware barrier is needed.
+        let period = PERIOD.load(Ordering::Relaxed);
+        compiler_fence(Ordering::Acquire);
+        let counter = counter();
+
+        // Bit  63     (one bit) is unused.
+        // Bits 31..63 (32 bits) are filled by PERIOD
+        // Bits 00..31 (31 bits) are filled by (counter & 0x7FFF_FFFF)
+        //
+        // IF the lowest bit of `period` DOES NOT match the uppermost
+        // bit of `counter`, then there has been either a half or full
+        // rollover (0x7FFF_FFFF -> 0x8000_0000, or 0xFFFF_FFFF ->
+        // 0x0000_0000) not accounted for in `period`, so we add
+        // 0x8000_0000.
+        //
+        // Adapted from embassy-stm32's time driver technique
+        let upper = (period as u64) << 31;
+        let lower = (counter ^ ((period & 1) << 31)) as u64;
+        hubris_ptime::Instant(upper + lower)
+    }
+
+    /// Number of half wraps of the counter seen by `timekeep`.
+    static PERIOD: AtomicU32 = AtomicU32::new(0);
+
+    static VTABLE: hubris_ptime::PTimeVTable = hubris_ptime::PTimeVTable {
+        now,
+        timekeep,
+        tickrate,
+    };
 }

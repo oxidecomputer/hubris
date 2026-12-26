@@ -32,6 +32,12 @@ to happen before the kernel boots.
 
 `main` should do those things, and then call `start_kernel`.
 
+If the kernel is built with the `ptime` feature, which accounts the CPU time
+spent in each task, `main` should instead call `start_kernel_with_ptime`,
+passing a precision timer (a `hubris_ptime::PTimeVTable`) that it has started.
+On STM32H7 boards, `drv_stm32h7_startup::ptime::start_tim5` provides one. The
+accumulated times are visible to debuggers, e.g. in `humility tasks`.
+
 This same file is where you might declare interrupt service routines for any
 SoC-specific interrupts that you wish to handle outside Hubris's standard
 mechanism -- for cases where an interrupt is so latency-sensitive that you need
