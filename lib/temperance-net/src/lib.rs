@@ -52,7 +52,7 @@ pub mod __private {
 /// for debuggers.
 ///
 /// This places the postcard encoding of a [`temperance::flat::FlatInterface`]
-/// in the `.temperance_schema` section, which is not loaded. Tools like
+/// in the `.temperance_udp` section, which is not loaded. Tools like
 /// `humility` can read it out of the archive and decode it as a
 /// `temperance::flat::OwnedFlatInterface` to find out how to call the
 /// interface.
@@ -68,8 +68,8 @@ macro_rules! expose_interface {
         const _: () = {
             $crate::__private::temperance::flat_interface! {
                 #[used]
-                #[unsafe(link_section = ".temperance_schema")]
-                static TEMPERANCE_SCHEMA: [u8; _] = bytes($($segment)::+);
+                #[unsafe(link_section = ".temperance_udp")]
+                static TEMPERANCE_UDP_SCHEMA: [u8; _] = bytes($($segment)::+);
             }
         };
     };

@@ -69,11 +69,11 @@ SECTIONS
     KEEP(*(.idolatry));
   }
 
-  /* ## .temperance_schema */
-  /* Exported `temperance` interface schemas, see `temperance_net::expose_interface!`. */
-  .temperance_schema (INFO) : {
+  /* ## .temperance_udp */
+  /* Exported `temperance` UDP interface schemas, see `temperance_net::expose_interface!`. */
+  .temperance_udp (INFO) : {
     . = .;
-    KEEP(*(.temperance_schema));
+    KEEP(*(.temperance_udp));
   }
 
   /* ## Discarded sections */
