@@ -39,9 +39,13 @@ use crate::images::*;
 const U32_SIZE: u32 = core::mem::size_of::<u32>() as u32;
 const PAGE_SIZE: u32 = BYTES_PER_FLASH_PAGE as u32;
 
-#[used]
+// Written by `lpc55_rot_startup::startup` before the kernel starts.
+//
+// We use the same `unsafe(no_mangle)` + `static mut` combo used for HIFFY
+// and other "written externally through spooky means" variables.
+#[unsafe(no_mangle)]
 #[unsafe(link_section = ".bootstate")]
-static BOOTSTATE: MaybeUninit<[u8; 0x1000]> = MaybeUninit::uninit();
+pub static mut BOOTSTATE: MaybeUninit<[u8; 0x1000]> = MaybeUninit::uninit();
 
 #[derive(Copy, Clone, PartialEq)]
 enum UpdateState {
@@ -1329,8 +1333,9 @@ fn copy_from_flash_range(
 }
 
 fn bootstate() -> Result<RotBootStateV2, HandoffDataLoadError> {
-    // Safety: Data is published by stage0
-    let addr = unsafe { BOOTSTATE.assume_init_ref() };
+    // SAFETY: `lpc55_rot_startup::startup` powers on this memory and writes
+    // it before the kernel starts, and nothing writes it after that point.
+    let addr = unsafe { &*(&raw const BOOTSTATE).cast::<[u8; 0x1000]>() };
     RotBootStateV2::load_from_addr(addr)
 }
 
