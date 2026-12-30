@@ -7164,6 +7164,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "temperance-ipc"
+version = "0.1.0"
+dependencies = [
+ "ringbuf",
+ "temperance",
+ "userlib",
+]
+
+[[package]]
 name = "temperance-net"
 version = "0.1.0"
 dependencies = [
