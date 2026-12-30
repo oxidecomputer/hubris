@@ -1,0 +1,25 @@
+[package]
+name = "task-temperance-demo-gateway"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+leases = ["temperance-ipc/leases"]
+
+[dependencies]
+postcard-schema.workspace = true
+serde.workspace = true
+static-cell = { path = "../../lib/static-cell" }
+task-temperance-demo-api = { path = "../temperance-demo-api" }
+temperance.workspace = true
+temperance-ipc = { path = "../../lib/temperance-ipc" }
+userlib = { path = "../../sys/userlib", features = ["panic-messages"] }
+
+[[bin]]
+name = "task-temperance-demo-gateway"
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true

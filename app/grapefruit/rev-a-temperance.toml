@@ -1,0 +1,14 @@
+# Grapefruit rev A, plus the temperance-ipc demo server. There's no
+# client task: call it with `humility temperance-ipc`.
+name = "grapefruit-temperance-a"
+board = "grapefruit-a"
+inherit = "rev-a.toml"
+
+[tasks.temperance_demo]
+name = "task-temperance-demo-server"
+features = ["leases"]
+priority = 5
+max-sizes = {flash = 16384, ram = 4096}
+stacksize = 1024
+start = true
+notifications = ["timer"]
