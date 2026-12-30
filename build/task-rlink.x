@@ -76,6 +76,13 @@ SECTIONS
     KEEP(*(.temperance_udp));
   }
 
+  /* ## .temperance_ipc_private */
+  /* Exported private `temperance` IPC interface schemas, see `temperance_ipc::expose_interface!`. */
+  .temperance_ipc_private (INFO) : {
+    . = .;
+    KEEP(*(.temperance_ipc_private));
+  }
+
   /* ## Discarded sections */
   /DISCARD/ :
   {
