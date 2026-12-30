@@ -6,10 +6,10 @@
 
 #![cfg_attr(not(feature = "std"), no_std)]
 
-use nprpc::interface;
-use postcard_schema_ng::Schema;
-pub use postcard_schema_ng::max_len::MaxLenByteSlice;
+use postcard_schema::Schema;
+pub use postcard_schema::max_len::MaxLenByteSlice;
 use serde::{Deserialize, Serialize};
+use temperance::interface;
 
 /// Request for SB-RMI Mailbox calls that take a `u32` arg.
 #[derive(Clone, Copy, Debug, Serialize, Deserialize, Schema)]

@@ -340,7 +340,7 @@ features = ["net", "vlan"]
 [tasks.sbirpc]
 name = "task-sbi-rpc"
 priority = 9
-max-sizes = {flash = 16384, ram = 2048}
+max-sizes = {flash = 16384, ram = 4096}
 stacksize = 1280
 start = true
 task-slots = ["net", "i2c_driver"]

@@ -1,3 +1,3 @@
-# nprpc i2c
+# SBI RPC
 
-Prototyping i2c commands
+An RPC service for performing SBI commands.
