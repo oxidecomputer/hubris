@@ -1,0 +1,22 @@
+[package]
+name = "temperance-ipc"
+version = "0.1.0"
+edition = "2024"
+
+[features]
+# Allow messages over 256 bytes, by transferring them with leases. A call that
+# uses leases needs this to be enabled in both the client and the server.
+leases = []
+
+[dependencies]
+temperance = { workspace = true }
+ringbuf = { path = "../ringbuf" }
+userlib = { path = "../../sys/userlib" }
+
+[lib]
+test = false
+doctest = false
+bench = false
+
+[lints]
+workspace = true
